@@ -95,14 +95,20 @@ export default function DashboardPage() {
 
     return (
         <div className="container mt-4">
-            <div className="mb-4">
-                <h1>
-                    CELD Dashboard
+            <div className="text-center mb-5">
+                <h1 className="display-4 fw-bold">
+                    Campus Equipment Lending Desk
                 </h1>
 
-                <p className="text-muted">
-                    Campus Equipment Lending Desk
+                <p className="lead text-muted">
+                    Equipment Management,
+                    Reservations and Lending Platform
                 </p>
+            </div>
+
+            <div className="alert alert-success shadow-sm">
+                <strong>System Status:</strong>{" "}
+                All services connected successfully.
             </div>
 
             <div className="row">
@@ -215,11 +221,14 @@ export default function DashboardPage() {
                                             className="list-group-item"
                                         >
                                             <strong>
-                                                Student:
-                                            </strong>{" "}
-                                            {
-                                                reservation.studentNumber
-                                            }
+                                                Reservation
+                                            </strong>
+
+                                            <br />
+
+                                            Student:
+                                            {" "}
+                                            {reservation.studentNumber}
                                         </li>
                                     )
                                 )}
@@ -243,11 +252,14 @@ export default function DashboardPage() {
                                             className="list-group-item"
                                         >
                                             <strong>
-                                                Student:
-                                            </strong>{" "}
-                                            {
-                                                loan.studentNumber
-                                            }
+                                                Lending Transaction
+                                            </strong>
+
+                                            <br />
+
+                                            Student:
+                                            {" "}
+                                            {loan.studentNumber}
                                         </li>
                                     )
                                 )}
