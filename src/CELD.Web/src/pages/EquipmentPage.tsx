@@ -9,6 +9,33 @@ type Equipment = {
 };
 
 export default function EquipmentPage() {
+
+    const user =
+        JSON.parse(
+            localStorage.getItem(
+                "user"
+            ) ?? "null"
+        );
+
+    if (
+        user?.role !== "Staff"
+    ) {
+        return (
+            <div className="container mt-5">
+                <div className="alert alert-danger">
+                    <h4>
+                        Access Denied
+                    </h4>
+
+                    <p>
+                        Students are not authorized
+                        to access Equipment Management.
+                    </p>
+                </div>
+            </div>
+        );
+    }
+
     const [equipment, setEquipment] =
         useState<Equipment[]>([]);
 
@@ -122,9 +149,13 @@ export default function EquipmentPage() {
 
     return (
         <div className="container mt-4">
-            <h1>Equipment Catalog</h1>
+
+            <h1>
+                Equipment Catalog
+            </h1>
 
             <div className="card shadow p-3 mb-4">
+
                 <h3 className="mb-3">
                     Create Equipment
                 </h3>
@@ -168,11 +199,16 @@ export default function EquipmentPage() {
                 >
                     Create Equipment
                 </button>
+
             </div>
 
             {editingId && (
+
                 <div className="card shadow p-3 mb-4">
-                    <h3>Edit Equipment</h3>
+
+                    <h3>
+                        Edit Equipment
+                    </h3>
 
                     <input
                         className="form-control mb-2"
@@ -210,89 +246,116 @@ export default function EquipmentPage() {
                     >
                         Save Changes
                     </button>
+
                 </div>
+
             )}
 
             <div className="card shadow">
+
                 <div className="card-body">
+
                     <h3>
                         Equipment Inventory
                     </h3>
 
                     <table className="table table-striped table-hover">
+
                         <thead>
                             <tr>
-                                <th>Asset Tag</th>
-                                <th>Name</th>
-                                <th>Category</th>
-                                <th>Actions</th>
+                                <th>
+                                    Asset Tag
+                                </th>
+
+                                <th>
+                                    Name
+                                </th>
+
+                                <th>
+                                    Category
+                                </th>
+
+                                <th>
+                                    Actions
+                                </th>
                             </tr>
                         </thead>
 
                         <tbody>
-                            {equipment.map(item => (
-                                <tr key={item.id}>
-                                    <td>
-                                        <strong>
-                                            {item.assetTag}
-                                        </strong>
-                                    </td>
 
-                                    <td>
-                                        {item.name}
-                                    </td>
+                            {equipment.map(
+                                item => (
+                                    <tr key={item.id}>
 
-                                    <td>
-                                        {item.categoryId ===
-                                        "11111111-1111-1111-1111-111111111111"
-                                            ? (
-                                                <span className="badge bg-primary">
-                                                    Laptop
-                                                </span>
-                                            )
-                                            : (
-                                                <span className="badge bg-success">
-                                                    Camera
-                                                </span>
-                                            )}
-                                    </td>
+                                        <td>
+                                            <strong>
+                                                {item.assetTag}
+                                            </strong>
+                                        </td>
 
-                                    <td>
-                                        <button
-                                            className="btn btn-primary btn-sm me-2"
-                                            onClick={() =>
-                                                startEdit(
-                                                    item
+                                        <td>
+                                            {item.name}
+                                        </td>
+
+                                        <td>
+                                            {item.categoryId ===
+                                            "11111111-1111-1111-1111-111111111111"
+                                                ? (
+                                                    <span className="badge bg-primary">
+                                                        Laptop
+                                                    </span>
                                                 )
-                                            }
-                                        >
-                                            Edit
-                                        </button>
+                                                : (
+                                                    <span className="badge bg-success">
+                                                        Camera
+                                                    </span>
+                                                )}
+                                        </td>
 
-                                        <button
-                                            className="btn btn-danger btn-sm"
-                                            onClick={() => {
-                                                if (
-                                                    window.confirm(
-                                                        "Delete this equipment?"
+                                        <td>
+
+                                            <button
+                                                className="btn btn-primary btn-sm me-2"
+                                                onClick={() =>
+                                                    startEdit(
+                                                        item
                                                     )
-                                                ) {
-                                                    deleteEquipment(
-                                                        item.id
-                                                    );
                                                 }
-                                            }}
-                                        >
-                                            Delete
-                                        </button>
-                                    </td>
-                                </tr>
-                            ))}
+                                            >
+                                                Edit
+                                            </button>
+
+                                            <button
+                                                className="btn btn-danger btn-sm"
+                                                onClick={() => {
+                                                    if (
+                                                        window.confirm(
+                                                            "Delete this equipment?"
+                                                        )
+                                                    ) {
+                                                        deleteEquipment(
+                                                            item.id
+                                                        );
+                                                    }
+                                                }}
+                                            >
+                                                Delete
+                                            </button>
+
+                                        </td>
+
+                                    </tr>
+                                )
+                            )}
+
                         </tbody>
+
                     </table>
 
                 </div>
+
             </div>
+
         </div>
     );
 }

@@ -9,6 +9,33 @@ type Student = {
 };
 
 export default function StudentsPage() {
+
+    const user =
+        JSON.parse(
+            localStorage.getItem(
+                "user"
+            ) ?? "null"
+        );
+
+    if (
+        user?.role !== "Staff"
+    ) {
+        return (
+            <div className="container mt-5">
+                <div className="alert alert-danger">
+                    <h4>
+                        Access Denied
+                    </h4>
+
+                    <p>
+                        Students are not authorized
+                        to access Student Management.
+                    </p>
+                </div>
+            </div>
+        );
+    }
+
     const [students, setStudents] =
         useState<Student[]>([]);
 
@@ -28,7 +55,9 @@ export default function StudentsPage() {
         celdApi
             .get("/students")
             .then(response =>
-                setStudents(response.data));
+                setStudents(
+                    response.data
+                ));
     };
 
     useEffect(() => {
@@ -62,10 +91,14 @@ export default function StudentsPage() {
 
     return (
         <div className="container mt-4">
-            <h1>Students</h1>
+            <h1>
+                Student Management
+            </h1>
 
             <div className="card shadow p-3 mb-4">
-                <h3>Create Student</h3>
+                <h3>
+                    Create Student
+                </h3>
 
                 <input
                     className="form-control mb-2"
@@ -121,53 +154,74 @@ export default function StudentsPage() {
 
             <div className="card shadow">
                 <div className="card-body">
-                    <h3>Student Directory</h3>
+
+                    <h3>
+                        Student Directory
+                    </h3>
 
                     <table className="table table-striped table-hover">
                         <thead>
                             <tr>
-                                <th>Student Number</th>
-                                <th>Name</th>
-                                <th>Email</th>
+                                <th>
+                                    Student Number
+                                </th>
+
+                                <th>
+                                    Name
+                                </th>
+
+                                <th>
+                                    Email
+                                </th>
                             </tr>
                         </thead>
 
                         <tbody>
-                            {students.map(student => (
-                                <tr
-                                    key={
-                                        student.studentNumber
-                                    }
-                                >
-                                    <td>
-                                        <span className="badge bg-primary">
-                                            {
-                                                student.studentNumber
-                                            }
-                                        </span>
-                                    </td>
 
-                                    <td>
-                                        <strong>
-                                            {
-                                                student.firstName
-                                            }
-                                        </strong>{" "}
-                                        {
-                                            student.lastName
+                            {students.map(
+                                student => (
+                                    <tr
+                                        key={
+                                            student.studentNumber
                                         }
-                                    </td>
+                                    >
+                                        <td>
+                                            <span className="badge bg-primary">
+                                                {
+                                                    student.studentNumber
+                                                }
+                                            </span>
+                                        </td>
 
-                                    <td>
-                                        {student.email}
-                                    </td>
-                                </tr>
-                            ))}
+                                        <td>
+                                            <strong>
+                                                {
+                                                    student.firstName
+                                                }
+                                            </strong>
+
+                                            {" "}
+
+                                            {
+                                                student.lastName
+                                            }
+                                        </td>
+
+                                        <td>
+                                            {
+                                                student.email
+                                            }
+                                        </td>
+                                    </tr>
+                                )
+                            )}
+
                         </tbody>
                     </table>
 
                 </div>
             </div>
+
         </div>
     );
 }

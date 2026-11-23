@@ -1,17 +1,43 @@
-import { Link } from "react-router-dom";
+import {
+    Link,
+    useNavigate
+} from "react-router-dom";
 
 export default function Navbar() {
+    const navigate =
+        useNavigate();
+
+    const user =
+        JSON.parse(
+            localStorage.getItem(
+                "user"
+            ) ?? "null"
+        );
+
+    const role =
+        user?.role;
+
+    const logout = () => {
+        localStorage.clear();
+
+        navigate("/login");
+
+        window.location.reload();
+    };
+
     return (
-        <nav className="navbar navbar-expand-lg navbar-dark bg-dark">
+        <nav className="navbar navbar-expand-lg navbar-dark bg-dark shadow">
             <div className="container">
+
                 <Link
-                    className="navbar-brand"
+                    className="navbar-brand fw-bold"
                     to="/dashboard"
                 >
                     CELD
                 </Link>
 
                 <div className="navbar-nav">
+
                     <Link
                         className="nav-link"
                         to="/dashboard"
@@ -19,19 +45,30 @@ export default function Navbar() {
                         Dashboard
                     </Link>
 
-                    <Link
-                        className="nav-link"
-                        to="/equipment"
-                    >
-                        Equipment
-                    </Link>
+                    {role === "Staff" && (
+                        <>
+                            <Link
+                                className="nav-link"
+                                to="/equipment"
+                            >
+                                Equipment
+                            </Link>
 
-                    <Link
-                        className="nav-link"
-                        to="/students"
-                    >
-                        Students
-                    </Link>
+                            <Link
+                                className="nav-link"
+                                to="/students"
+                            >
+                                Students
+                            </Link>
+
+                            <Link
+                                className="nav-link"
+                                to="/lending"
+                            >
+                                Lending
+                            </Link>
+                        </>
+                    )}
 
                     <Link
                         className="nav-link"
@@ -40,13 +77,33 @@ export default function Navbar() {
                         Reservations
                     </Link>
 
-                    <Link
-                        className="nav-link"
-                        to="/lending"
-                    >
-                        Lending
-                    </Link>
                 </div>
+
+                <div className="d-flex align-items-center">
+
+                    {user && (
+                        <>
+                            <span className="text-light me-3">
+
+                                {user.username}
+
+                                {" | "}
+
+                                {user.role}
+
+                            </span>
+
+                            <button
+                                className="btn btn-outline-light btn-sm"
+                                onClick={logout}
+                            >
+                                Logout
+                            </button>
+                        </>
+                    )}
+
+                </div>
+
             </div>
         </nav>
     );

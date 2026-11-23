@@ -22,6 +22,20 @@ type Student = {
 };
 
 export default function ReservationsPage() {
+
+    const user =
+        JSON.parse(
+            localStorage.getItem(
+                "user"
+            ) ?? "null"
+        );
+
+    const isStaff =
+        user?.role === "Staff";
+
+    const isStudent =
+        user?.role === "Student";
+
     const [reservations, setReservations] =
         useState<Reservation[]>([]);
 
@@ -47,7 +61,9 @@ export default function ReservationsPage() {
         celdApi
             .get("/reservations")
             .then(response =>
-                setReservations(response.data));
+                setReservations(
+                    response.data
+                ));
     };
 
     useEffect(() => {
@@ -56,12 +72,16 @@ export default function ReservationsPage() {
         celdApi
             .get("/equipment")
             .then(response =>
-                setEquipmentList(response.data));
+                setEquipmentList(
+                    response.data
+                ));
 
         celdApi
             .get("/students")
             .then(response =>
-                setStudents(response.data));
+                setStudents(
+                    response.data
+                ));
     }, []);
 
     const createReservation = async () => {
@@ -101,7 +121,8 @@ export default function ReservationsPage() {
         }
 
         await celdApi.delete(
-            `/reservations/${id}`);
+            `/reservations/${id}`
+        );
 
         loadReservations();
     };
@@ -123,10 +144,27 @@ export default function ReservationsPage() {
 
     return (
         <div className="container mt-4">
-            <h1>Reservations</h1>
+
+            <h1>
+                {isStaff
+                    ? "Reservation Management"
+                    : "My Reservations"}
+            </h1>
 
             <div className="card shadow p-3 mb-4">
-                <h3>Create Reservation</h3>
+
+                <h3>
+                    Create Reservation
+                </h3>
+
+                {isStudent && (
+                    <div className="alert alert-info">
+                        Students may create
+                        reservations but are not
+                        allowed to cancel existing
+                        reservations.
+                    </div>
+                )}
 
                 <select
                     className="form-select mb-2"
@@ -144,12 +182,20 @@ export default function ReservationsPage() {
                     {equipmentList.map(
                         equipment => (
                             <option
-                                key={equipment.id}
-                                value={equipment.id}
+                                key={
+                                    equipment.id
+                                }
+                                value={
+                                    equipment.id
+                                }
                             >
-                                {equipment.assetTag}
+                                {
+                                    equipment.assetTag
+                                }
                                 {" - "}
-                                {equipment.name}
+                                {
+                                    equipment.name
+                                }
                             </option>
                         )
                     )}
@@ -218,73 +264,113 @@ export default function ReservationsPage() {
 
                 <button
                     className="btn btn-success"
-                    onClick={createReservation}
+                    onClick={
+                        createReservation
+                    }
                 >
                     Create Reservation
                 </button>
+
             </div>
 
             <div className="card shadow">
+
                 <div className="card-body">
-                    <h3>Reservation History</h3>
+
+                    <h3>
+                        Reservation History
+                    </h3>
 
                     <table className="table table-striped table-hover">
+
                         <thead>
                             <tr>
-                                <th>Student</th>
-                                <th>Equipment</th>
-                                <th>From</th>
-                                <th>Until</th>
-                                <th>Actions</th>
+                                <th>
+                                    Student
+                                </th>
+
+                                <th>
+                                    Equipment
+                                </th>
+
+                                <th>
+                                    From
+                                </th>
+
+                                <th>
+                                    Until
+                                </th>
+
+                                <th>
+                                    Actions
+                                </th>
                             </tr>
                         </thead>
 
                         <tbody>
-                            {reservations.map(r => (
-                                <tr key={r.id}>
-                                    <td>
-                                        <span className="badge bg-primary">
-                                            {r.studentNumber}
-                                        </span>
-                                    </td>
 
-                                    <td>
-                                        {equipmentName(
-                                            r.equipmentItemId
-                                        )}
-                                    </td>
+                            {reservations.map(
+                                r => (
+                                    <tr
+                                        key={r.id}
+                                    >
+                                        <td>
+                                            <span className="badge bg-primary">
+                                                {
+                                                    r.studentNumber
+                                                }
+                                            </span>
+                                        </td>
 
-                                    <td>
-                                        {new Date(
-                                            r.reservedFromUtc
-                                        ).toLocaleString()}
-                                    </td>
-
-                                    <td>
-                                        {new Date(
-                                            r.reservedUntilUtc
-                                        ).toLocaleString()}
-                                    </td>
-
-                                    <td>
-                                        <button
-                                            className="btn btn-danger btn-sm"
-                                            onClick={() =>
-                                                cancelReservation(
-                                                    r.id
+                                        <td>
+                                            {
+                                                equipmentName(
+                                                    r.equipmentItemId
                                                 )
                                             }
-                                        >
-                                            Cancel
-                                        </button>
-                                    </td>
-                                </tr>
-                            ))}
+                                        </td>
+
+                                        <td>
+                                            {new Date(
+                                                r.reservedFromUtc
+                                            ).toLocaleString()}
+                                        </td>
+
+                                        <td>
+                                            {new Date(
+                                                r.reservedUntilUtc
+                                            ).toLocaleString()}
+                                        </td>
+
+                                        <td>
+
+                                            {isStaff && (
+                                                <button
+                                                    className="btn btn-danger btn-sm"
+                                                    onClick={() =>
+                                                        cancelReservation(
+                                                            r.id
+                                                        )
+                                                    }
+                                                >
+                                                    Cancel
+                                                </button>
+                                            )}
+
+                                        </td>
+
+                                    </tr>
+                                )
+                            )}
+
                         </tbody>
+
                     </table>
 
                 </div>
+
             </div>
+
         </div>
     );
 }

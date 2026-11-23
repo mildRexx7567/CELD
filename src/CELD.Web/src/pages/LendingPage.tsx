@@ -22,6 +22,33 @@ type Student = {
 };
 
 export default function LendingPage() {
+
+    const user =
+        JSON.parse(
+            localStorage.getItem(
+                "user"
+            ) ?? "null"
+        );
+
+    if (
+        user?.role !== "Staff"
+    ) {
+        return (
+            <div className="container mt-5">
+                <div className="alert alert-danger">
+                    <h4>
+                        Access Denied
+                    </h4>
+
+                    <p>
+                        Students are not authorized
+                        to access Lending Management.
+                    </p>
+                </div>
+            </div>
+        );
+    }
+
     const [transactions, setTransactions] =
         useState<LendingTransaction[]>([]);
 
@@ -41,7 +68,9 @@ export default function LendingPage() {
         celdApi
             .get("/lending")
             .then(response =>
-                setTransactions(response.data));
+                setTransactions(
+                    response.data
+                ));
     };
 
     useEffect(() => {
@@ -106,7 +135,9 @@ export default function LendingPage() {
     ) => {
         const equipment =
             equipmentList.find(
-                e => e.id === equipmentId
+                e =>
+                    e.id ===
+                    equipmentId
             );
 
         return equipment
@@ -116,10 +147,16 @@ export default function LendingPage() {
 
     return (
         <div className="container mt-4">
-            <h1>Lending Management</h1>
+
+            <h1>
+                Lending Management
+            </h1>
 
             <div className="card shadow p-3 mb-4">
-                <h3>Checkout Equipment</h3>
+
+                <h3>
+                    Checkout Equipment
+                </h3>
 
                 <select
                     className="form-select mb-2"
@@ -171,11 +208,17 @@ export default function LendingPage() {
                                     student.studentNumber
                                 }
                             >
-                                {student.studentNumber}
+                                {
+                                    student.studentNumber
+                                }
                                 {" - "}
-                                {student.firstName}
+                                {
+                                    student.firstName
+                                }
                                 {" "}
-                                {student.lastName}
+                                {
+                                    student.lastName
+                                }
                             </option>
                         )
                     )}
@@ -183,81 +226,119 @@ export default function LendingPage() {
 
                 <button
                     className="btn btn-success"
-                    onClick={checkoutEquipment}
+                    onClick={
+                        checkoutEquipment
+                    }
                 >
                     Checkout Equipment
                 </button>
+
             </div>
 
             <div className="card shadow">
+
                 <div className="card-body">
-                    <h3>Lending Transactions</h3>
+
+                    <h3>
+                        Lending Transactions
+                    </h3>
 
                     <table className="table table-striped table-hover">
+
                         <thead>
                             <tr>
-                                <th>Student</th>
-                                <th>Equipment</th>
-                                <th>Checked Out</th>
-                                <th>Status</th>
-                                <th>Actions</th>
+                                <th>
+                                    Student
+                                </th>
+
+                                <th>
+                                    Equipment
+                                </th>
+
+                                <th>
+                                    Checked Out
+                                </th>
+
+                                <th>
+                                    Status
+                                </th>
+
+                                <th>
+                                    Actions
+                                </th>
                             </tr>
                         </thead>
 
                         <tbody>
-                            {transactions.map(t => (
-                                <tr key={t.id}>
-                                    <td>
-                                        <span className="badge bg-primary">
-                                            {t.studentNumber}
-                                        </span>
-                                    </td>
 
-                                    <td>
-                                        {equipmentName(
-                                            t.equipmentItemId
-                                        )}
-                                    </td>
-
-                                    <td>
-                                        {new Date(
-                                            t.checkedOutUtc
-                                        ).toLocaleString()}
-                                    </td>
-
-                                    <td>
-                                        {t.returnedUtc ? (
-                                            <span className="badge bg-success">
-                                                Returned
-                                            </span>
-                                        ) : (
-                                            <span className="badge bg-warning text-dark">
-                                                Active
-                                            </span>
-                                        )}
-                                    </td>
-
-                                    <td>
-                                        {!t.returnedUtc && (
-                                            <button
-                                                className="btn btn-warning btn-sm"
-                                                onClick={() =>
-                                                    returnEquipment(
-                                                        t.id
-                                                    )
+                            {transactions.map(
+                                t => (
+                                    <tr
+                                        key={t.id}
+                                    >
+                                        <td>
+                                            <span className="badge bg-primary">
+                                                {
+                                                    t.studentNumber
                                                 }
-                                            >
-                                                Return
-                                            </button>
-                                        )}
-                                    </td>
-                                </tr>
-                            ))}
+                                            </span>
+                                        </td>
+
+                                        <td>
+                                            {
+                                                equipmentName(
+                                                    t.equipmentItemId
+                                                )
+                                            }
+                                        </td>
+
+                                        <td>
+                                            {new Date(
+                                                t.checkedOutUtc
+                                            ).toLocaleString()}
+                                        </td>
+
+                                        <td>
+                                            {t.returnedUtc
+                                                ? (
+                                                    <span className="badge bg-success">
+                                                        Returned
+                                                    </span>
+                                                )
+                                                : (
+                                                    <span className="badge bg-warning text-dark">
+                                                        Active
+                                                    </span>
+                                                )}
+                                        </td>
+
+                                        <td>
+                                            {!t.returnedUtc && (
+                                                <button
+                                                    className="btn btn-warning btn-sm"
+                                                    onClick={() =>
+                                                        returnEquipment(
+                                                            t.id
+                                                        )
+                                                    }
+                                                >
+                                                    Return
+                                                </button>
+                                            )}
+                                        </td>
+
+                                    </tr>
+                                )
+                            )}
+
                         </tbody>
+
                     </table>
 
                 </div>
+
             </div>
+
         </div>
     );
 }
