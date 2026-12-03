@@ -5,100 +5,115 @@ using Microsoft.EntityFrameworkCore;
 namespace CELD.Infrastructure.Lending;
 
 public sealed class EfLendingService
-    : ILendingService
+ : ILendingService
 {
-    private readonly CELDDbContext _db;
+ private readonly CELDDbContext _db;
 
-    public EfLendingService(
-        CELDDbContext db)
-    {
-        _db = db;
-    }
+ public EfLendingService(
+ CELDDbContext db)
+ {
+ _db = db;
+ }
 
-    public async Task<IReadOnlyList<LendingTransactionView>>
-        ListAsync(
-            CancellationToken cancellationToken = default)
-    {
-        return await _db.LendingTransactions
-            .Select(
-                x => new LendingTransactionView(
-                    x.Id,
-                    x.EquipmentItemId,
-                    x.StudentNumber,
-                    x.CheckedOutUtc,
-                    x.ReturnedUtc))
-            .ToListAsync(cancellationToken);
-    }
+ public async Task<IReadOnlyList<LendingTransactionView>>
+ ListAsync(
+ CancellationToken cancellationToken = default)
+ {
+ return await _db.LendingTransactions
+ .Select(
+ x => new LendingTransactionView(
+ x.Id,
+ x.EquipmentItemId,
+ x.StudentNumber,
+ x.CheckedOutUtc,
+ x.ReturnedUtc))
+ .ToListAsync(cancellationToken);
+ }
 
-    public async Task<LendingTransactionView>
-        CheckoutAsync(
-            CheckoutEquipmentCommand command,
-            CancellationToken cancellationToken = default)
-    {
-        var openTransaction =
-            await _db.LendingTransactions
-                .AnyAsync(
-                    x =>
-                        x.EquipmentItemId ==
-                        command.EquipmentItemId &&
-                        x.ReturnedUtc == null,
-                    cancellationToken);
+ public async Task<LendingTransactionView>
+ CheckoutAsync(
+ CheckoutEquipmentCommand command,
+ CancellationToken cancellationToken = default)
+ {
+ var activeLoans =
+ await _db.LendingTransactions
+ .CountAsync(
+ x =>
+ x.StudentNumber ==
+ command.StudentNumber &&
+ x.ReturnedUtc == null,
+ cancellationToken);
 
-        if (openTransaction)
-        {
-            throw new InvalidOperationException(
-                "Equipment is already checked out.");
-        }
+ if (activeLoans >= 2)
+ {
+ throw new InvalidOperationException(
+ "Students cannot have more than 2 active equipment loans.");
+ }
 
-        var transaction =
-            new LendingTransaction(
-                Guid.NewGuid(),
-                command.EquipmentItemId,
-                command.StudentNumber,
-                DateTime.UtcNow);
+ var openTransaction =
+ await _db.LendingTransactions
+ .AnyAsync(
+ x =>
+ x.EquipmentItemId ==
+ command.EquipmentItemId &&
+ x.ReturnedUtc == null,
+ cancellationToken);
 
-        _db.LendingTransactions.Add(
-            transaction);
+ if (openTransaction)
+ {
+ throw new InvalidOperationException(
+ "Equipment is already checked out.");
+ }
 
-        await _db.SaveChangesAsync(
-            cancellationToken);
+ var transaction =
+ new LendingTransaction(
+ Guid.NewGuid(),
+ command.EquipmentItemId,
+ command.StudentNumber,
+ DateTime.UtcNow);
 
-        return new LendingTransactionView(
-            transaction.Id,
-            transaction.EquipmentItemId,
-            transaction.StudentNumber,
-            transaction.CheckedOutUtc,
-            transaction.ReturnedUtc);
-    }
+ _db.LendingTransactions.Add(
+ transaction);
 
-    public async Task<LendingTransactionView?>
-        ReturnAsync(
-            ReturnEquipmentCommand command,
-            CancellationToken cancellationToken = default)
-    {
-        var transaction =
-            await _db.LendingTransactions
-                .FirstOrDefaultAsync(
-                    x => x.Id ==
-                         command.LendingTransactionId,
-                    cancellationToken);
+ await _db.SaveChangesAsync(
+ cancellationToken);
 
-        if (transaction is null)
-        {
-            return null;
-        }
+ return new LendingTransactionView(
+ transaction.Id,
+ transaction.EquipmentItemId,
+ transaction.StudentNumber,
+ transaction.CheckedOutUtc,
+ transaction.ReturnedUtc);
+ }
 
-        transaction.ReturnItem(
-            DateTime.UtcNow);
+ public async Task<LendingTransactionView?>
+ ReturnAsync(
+ ReturnEquipmentCommand command,
+ CancellationToken cancellationToken = default)
+ {
+ var transaction =
+ await _db.LendingTransactions
+ .FirstOrDefaultAsync(
+ x => x.Id ==
+ command.LendingTransactionId,
+ cancellationToken);
 
-        await _db.SaveChangesAsync(
-            cancellationToken);
+ if (transaction is null)
+ {
+ return null;
+ }
 
-        return new LendingTransactionView(
-            transaction.Id,
-            transaction.EquipmentItemId,
-            transaction.StudentNumber,
-            transaction.CheckedOutUtc,
-            transaction.ReturnedUtc);
-    }
+ transaction.ReturnItem(
+ DateTime.UtcNow);
+
+ await _db.SaveChangesAsync(
+ cancellationToken);
+
+ return new LendingTransactionView(
+ transaction.Id,
+ transaction.EquipmentItemId,
+ transaction.StudentNumber,
+ transaction.CheckedOutUtc,
+ transaction.ReturnedUtc);
+ }
 }

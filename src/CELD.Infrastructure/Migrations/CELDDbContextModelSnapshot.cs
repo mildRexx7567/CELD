@@ -86,10 +86,66 @@ namespace CELD.Infrastructure.Migrations
                         },
                         new
                         {
+                            Id = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaab"),
+                            AssetTag = "LT-002",
+                            CategoryId = new Guid("11111111-1111-1111-1111-111111111111"),
+                            Name = "Lenovo ThinkPad T14"
+                        },
+                        new
+                        {
+                            Id = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaac"),
+                            AssetTag = "LT-003",
+                            CategoryId = new Guid("11111111-1111-1111-1111-111111111111"),
+                            Name = "HP EliteBook 840"
+                        },
+                        new
+                        {
+                            Id = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaad"),
+                            AssetTag = "LT-004",
+                            CategoryId = new Guid("11111111-1111-1111-1111-111111111111"),
+                            Name = "MacBook Air M3"
+                        },
+                        new
+                        {
+                            Id = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaae"),
+                            AssetTag = "LT-005",
+                            CategoryId = new Guid("11111111-1111-1111-1111-111111111111"),
+                            Name = "Dell XPS 13"
+                        },
+                        new
+                        {
                             Id = new Guid("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"),
                             AssetTag = "CAM-001",
                             CategoryId = new Guid("22222222-2222-2222-2222-222222222222"),
                             Name = "Canon EOS R50"
+                        },
+                        new
+                        {
+                            Id = new Guid("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbba"),
+                            AssetTag = "CAM-002",
+                            CategoryId = new Guid("22222222-2222-2222-2222-222222222222"),
+                            Name = "Sony Alpha A6400"
+                        },
+                        new
+                        {
+                            Id = new Guid("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbc"),
+                            AssetTag = "CAM-003",
+                            CategoryId = new Guid("22222222-2222-2222-2222-222222222222"),
+                            Name = "Nikon Z30"
+                        },
+                        new
+                        {
+                            Id = new Guid("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbd"),
+                            AssetTag = "CAM-004",
+                            CategoryId = new Guid("22222222-2222-2222-2222-222222222222"),
+                            Name = "GoPro Hero 13"
+                        },
+                        new
+                        {
+                            Id = new Guid("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbe"),
+                            AssetTag = "CAM-005",
+                            CategoryId = new Guid("22222222-2222-2222-2222-222222222222"),
+                            Name = "DJI Pocket 3"
                         });
                 });
 

@@ -5,160 +5,171 @@ using Microsoft.EntityFrameworkCore;
 namespace CELD.Infrastructure.Lending;
 
 public sealed class EfReservationService
-    : IReservationService
+ : IReservationService
 {
-    private readonly CELDDbContext _db;
+ private readonly CELDDbContext _db;
 
-    public EfReservationService(
-        CELDDbContext db)
-    {
-        _db = db;
-    }
+ public EfReservationService(
+ CELDDbContext db)
+ {
+ _db = db;
+ }
 
-    public async Task<IReadOnlyList<ReservationListItem>>
-        ListAsync(
-            ReservationSearchFilter filter,
-            CancellationToken cancellationToken = default)
-    {
-        var query =
-            _db.Reservations
-                .AsQueryable();
+ public async Task<IReadOnlyList<ReservationListItem>>
+ ListAsync(
+ ReservationSearchFilter filter,
+ CancellationToken cancellationToken = default)
+ {
+ var query =
+ _db.Reservations
+ .AsQueryable();
 
-        if (filter.EquipmentItemId.HasValue)
-        {
-            query =
-                query.Where(
-                    x => x.EquipmentItemId ==
-                         filter.EquipmentItemId.Value);
-        }
+ if (filter.EquipmentItemId.HasValue)
+ {
+ query =
+ query.Where(
+ x => x.EquipmentItemId ==
+ filter.EquipmentItemId.Value);
+ }
 
-        if (!string.IsNullOrWhiteSpace(
-            filter.StudentNumber))
-        {
-            query =
-                query.Where(
-                    x => x.StudentNumber ==
-                         filter.StudentNumber);
-        }
+ if (!string.IsNullOrWhiteSpace(
+ filter.StudentNumber))
+ {
+ query =
+ query.Where(
+ x => x.StudentNumber ==
+ filter.StudentNumber);
+ }
 
-        return await query
-            .Select(
-                x => new ReservationListItem(
-                    x.Id,
-                    x.EquipmentItemId,
-                    x.StudentNumber,
-                    x.ReservedFromUtc,
-                    x.ReservedUntilUtc))
-            .ToListAsync(cancellationToken);
-    }
+ return await query
+ .Select(
+ x => new ReservationListItem(
+ x.Id,
+ x.EquipmentItemId,
+ x.StudentNumber,
+ x.ReservedFromUtc,
+ x.ReservedUntilUtc))
+ .ToListAsync(cancellationToken);
+ }
 
-    public async Task<ReservationView>
-        CreateAsync(
-            CreateReservationCommand command,
-            CancellationToken cancellationToken = default)
-    {
-        var conflict =
-            await _db.Reservations.AnyAsync(
-                x =>
-                    x.EquipmentItemId ==
-                    command.EquipmentItemId &&
-                    command.ReservedFromUtc <
-                    x.ReservedUntilUtc &&
-                    command.ReservedUntilUtc >
-                    x.ReservedFromUtc,
-                cancellationToken);
+ public async Task<ReservationView>
+ CreateAsync(
+ CreateReservationCommand command,
+ CancellationToken cancellationToken = default)
+ {
+ var activeReservations =
+ await _db.Reservations.CountAsync(
+ x => x.StudentNumber ==
+ command.StudentNumber,
+ cancellationToken);
 
-        if (conflict)
-        {
-            throw new InvalidOperationException(
-                "Equipment is already reserved for the selected period.");
-        }
+ if (activeReservations >= 3)
+ {
+ throw new InvalidOperationException(
+ "Students cannot have more than 3 active reservations.");
+ }
 
-        var reservation =
-            new Reservation(
-                Guid.NewGuid(),
-                command.EquipmentItemId,
-                command.StudentNumber,
-                command.ReservedFromUtc,
-                command.ReservedUntilUtc);
+ var conflict =
+ await _db.Reservations.AnyAsync(
+ x =>
+ x.EquipmentItemId ==
+ command.EquipmentItemId &&
+ command.ReservedFromUtc <
+ x.ReservedUntilUtc &&
+ command.ReservedUntilUtc >
+ x.ReservedFromUtc,
+ cancellationToken);
 
-        _db.Reservations.Add(
-            reservation);
+ if (conflict)
+ {
+ throw new InvalidOperationException(
+ "Equipment is already reserved for the selected period.");
+ }
 
-        await _db.SaveChangesAsync(
-            cancellationToken);
+ var reservation =
+ new Reservation(
+ Guid.NewGuid(),
+ command.EquipmentItemId,
+ command.StudentNumber,
+ command.ReservedFromUtc,
+ command.ReservedUntilUtc);
 
-        return new ReservationView(
-            reservation.Id,
-            reservation.EquipmentItemId,
-            reservation.StudentNumber,
-            reservation.ReservedFromUtc,
-            reservation.ReservedUntilUtc);
-    }
+ _db.Reservations.Add(
+ reservation);
 
-    public async Task<bool>
-    CancelAsync(
-        CancelReservationCommand command,
-        CancellationToken cancellationToken = default)
-{
-    var reservation =
-        await _db.Reservations
-            .FirstOrDefaultAsync(
-                x => x.Id ==
-                     command.ReservationId,
-                cancellationToken);
+ await _db.SaveChangesAsync(
+ cancellationToken);
 
-    if (reservation is null)
-    {
-        return false;
-    }
+ return new ReservationView(
+ reservation.Id,
+ reservation.EquipmentItemId,
+ reservation.StudentNumber,
+ reservation.ReservedFromUtc,
+ reservation.ReservedUntilUtc);
+ }
 
-    _db.Reservations.Remove(
-        reservation);
+ public async Task<bool>
+ CancelAsync(
+ CancelReservationCommand command,
+ CancellationToken cancellationToken = default)
+ {
+ var reservation =
+ await _db.Reservations
+ .FirstOrDefaultAsync(
+ x => x.Id ==
+ command.ReservationId,
+ cancellationToken);
 
-    await _db.SaveChangesAsync(
-        cancellationToken);
+ if (reservation is null)
+ {
+ return false;
+ }
 
-    return true;
-}
+ _db.Reservations.Remove(
+ reservation);
 
-public async Task<ReservationDetail?>
-    GetAsync(
-        Guid reservationId,
-        CancellationToken cancellationToken = default)
-{
-    return await _db.Reservations
-        .Where(
-            x => x.Id == reservationId)
-        .Select(
-            x => new ReservationDetail(
-                x.Id,
-                x.EquipmentItemId,
-                x.StudentNumber,
-                x.ReservedFromUtc,
-                x.ReservedUntilUtc))
-        .FirstOrDefaultAsync(
-            cancellationToken);
-}
+ await _db.SaveChangesAsync(
+ cancellationToken);
 
-public async Task<IReadOnlyList<StudentReservationHistoryItem>>
-    ListForStudentAsync(
-        string studentNumber,
-        CancellationToken cancellationToken = default)
-{
-    return await _db.Reservations
-        .Where(
-            x => x.StudentNumber ==
-                 studentNumber)
-        .OrderByDescending(
-            x => x.ReservedFromUtc)
-        .Select(
-            x => new StudentReservationHistoryItem(
-                x.Id,
-                x.EquipmentItemId,
-                x.ReservedFromUtc,
-                x.ReservedUntilUtc))
-        .ToListAsync(cancellationToken);
-}
+ return true;
+ }
 
+ public async Task<ReservationDetail?>
+ GetAsync(
+ Guid reservationId,
+ CancellationToken cancellationToken = default)
+ {
+ return await _db.Reservations
+ .Where(
+ x => x.Id == reservationId)
+ .Select(
+ x => new ReservationDetail(
+ x.Id,
+ x.EquipmentItemId,
+ x.StudentNumber,
+ x.ReservedFromUtc,
+ x.ReservedUntilUtc))
+ .FirstOrDefaultAsync(
+ cancellationToken);
+ }
+
+ public async Task<IReadOnlyList<StudentReservationHistoryItem>>
+ ListForStudentAsync(
+ string studentNumber,
+ CancellationToken cancellationToken = default)
+ {
+ return await _db.Reservations
+ .Where(
+ x => x.StudentNumber ==
+ studentNumber)
+ .OrderByDescending(
+ x => x.ReservedFromUtc)
+ .Select(
+ x => new StudentReservationHistoryItem(
+ x.Id,
+ x.EquipmentItemId,
+ x.ReservedFromUtc,
+ x.ReservedUntilUtc))
+ .ToListAsync(cancellationToken);
+ }
 }

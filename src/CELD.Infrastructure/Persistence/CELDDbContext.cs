@@ -67,6 +67,7 @@ public sealed class CELDDbContext : DbContext
                     .IsUnique();
 
                 builder.HasData(
+
                     new EquipmentItem(
                         Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"),
                         "LT-001",
@@ -74,9 +75,57 @@ public sealed class CELDDbContext : DbContext
                         Guid.Parse("11111111-1111-1111-1111-111111111111")),
 
                     new EquipmentItem(
+                        Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaab"),
+                        "LT-002",
+                        "Lenovo ThinkPad T14",
+                        Guid.Parse("11111111-1111-1111-1111-111111111111")),
+
+                    new EquipmentItem(
+                        Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaac"),
+                        "LT-003",
+                        "HP EliteBook 840",
+                        Guid.Parse("11111111-1111-1111-1111-111111111111")),
+
+                    new EquipmentItem(
+                        Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaad"),
+                        "LT-004",
+                        "MacBook Air M3",
+                        Guid.Parse("11111111-1111-1111-1111-111111111111")),
+
+                    new EquipmentItem(
+                        Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaae"),
+                        "LT-005",
+                        "Dell XPS 13",
+                        Guid.Parse("11111111-1111-1111-1111-111111111111")),
+
+                    new EquipmentItem(
                         Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"),
                         "CAM-001",
                         "Canon EOS R50",
+                        Guid.Parse("22222222-2222-2222-2222-222222222222")),
+
+                    new EquipmentItem(
+                        Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbba"),
+                        "CAM-002",
+                        "Sony Alpha A6400",
+                        Guid.Parse("22222222-2222-2222-2222-222222222222")),
+
+                    new EquipmentItem(
+                        Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbc"),
+                        "CAM-003",
+                        "Nikon Z30",
+                        Guid.Parse("22222222-2222-2222-2222-222222222222")),
+
+                    new EquipmentItem(
+                        Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbd"),
+                        "CAM-004",
+                        "GoPro Hero 13",
+                        Guid.Parse("22222222-2222-2222-2222-222222222222")),
+
+                    new EquipmentItem(
+                        Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbe"),
+                        "CAM-005",
+                        "DJI Pocket 3",
                         Guid.Parse("22222222-2222-2222-2222-222222222222")));
             });
 
