@@ -31,9 +31,22 @@ if (string.IsNullOrWhiteSpace(connectionString))
         "Connection string 'CELD' is not configured.");
 }
 
-builder.Services.AddDbContext<CELDDbContext>(
-    options =>
-        options.UseSqlServer(connectionString));
+var databaseProvider =
+    builder.Configuration["DatabaseProvider"] ?? "SqlServer";
+
+builder.Services.AddDbContext<CELDDbContext>(options =>
+{
+    if (databaseProvider.Equals(
+        "PostgreSQL",
+        StringComparison.OrdinalIgnoreCase))
+    {
+        options.UseNpgsql(connectionString);
+    }
+    else
+    {
+        options.UseSqlServer(connectionString);
+    }
+});
 
 builder.Services.AddScoped<
     IEquipmentService,
