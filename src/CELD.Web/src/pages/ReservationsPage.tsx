@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { celdApi } from "../api/celdApi";
 
 type Reservation = {
@@ -91,8 +91,8 @@ export default function ReservationsPage() {
                 {
                     equipmentItemId,
                     studentNumber,
-                    reservedFromUtc,
-                    reservedUntilUtc
+                    reservedFromUtc: new Date(reservedFromUtc).toISOString(),
+                    reservedUntilUtc: new Date(reservedUntilUtc).toISOString()
                 });
 
             setEquipmentItemId("");
