@@ -55,7 +55,9 @@ public sealed class EfReservationService : IReservationService
 
         var activeReservations =
             await _db.Reservations.CountAsync(
-                x => x.StudentNumber == command.StudentNumber,
+                x => x.StudentNumber == command.StudentNumber &&
+                     (x.Status == ReservationStatus.Reserved ||
+                      x.Status == ReservationStatus.CheckedOut),
                 cancellationToken);
 
         if (activeReservations >= 3)
@@ -66,6 +68,8 @@ public sealed class EfReservationService : IReservationService
 
         var conflict = await _db.Reservations.AnyAsync(
             x =>
+                (x.Status == ReservationStatus.Reserved ||
+                 x.Status == ReservationStatus.CheckedOut) &&
                 x.EquipmentItemId == command.EquipmentItemId &&
                 command.ReservedFromUtc < x.ReservedUntilUtc &&
                 command.ReservedUntilUtc > x.ReservedFromUtc,
@@ -124,9 +128,18 @@ public sealed class EfReservationService : IReservationService
             return false;
         }
 
-        _db.Reservations.Remove(reservation);
+        reservation.Cancel();
 
-        await _db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            throw new ReservationConflictException(
+                "The reservation was modified by another operation.",
+                ex);
+        }
 
         return true;
     }

@@ -390,20 +390,35 @@ app.MapPost(
         ILendingService lendingService,
         CancellationToken cancellationToken) =>
     {
-        var transaction =
-            await lendingService.CheckoutAsync(
+        try
+        {
+            var transaction = await lendingService.CheckoutAsync(
                 new CheckoutEquipmentCommand(
                     request.EquipmentItemId,
-                    request.StudentNumber),
+                    request.StudentNumber,
+                    request.ReservationId),
                 cancellationToken);
 
-        return Results.Ok(
-            new LendingTransactionResponse(
-                transaction.Id,
-                transaction.EquipmentItemId,
-                transaction.StudentNumber,
-                transaction.CheckedOutUtc,
-                transaction.ReturnedUtc));
+            return Results.Ok(
+                new LendingTransactionResponse(
+                    transaction.Id,
+                    transaction.EquipmentItemId,
+                    transaction.StudentNumber,
+                    transaction.CheckedOutUtc,
+                    transaction.ReturnedUtc));
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.BadRequest(new { Message = ex.Message });
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return Results.NotFound(new { Message = ex.Message });
+        }
+        catch (ReservationConflictException ex)
+        {
+            return Results.Conflict(new { Message = ex.Message });
+        }
     }).RequireAuthorization("StaffOnly");
 
 app.MapPost(
@@ -413,24 +428,29 @@ app.MapPost(
         ILendingService lendingService,
         CancellationToken cancellationToken) =>
     {
-        var transaction =
-            await lendingService.ReturnAsync(
-                new ReturnEquipmentCommand(
-                    id),
+        try
+        {
+            var transaction = await lendingService.ReturnAsync(
+                new ReturnEquipmentCommand(id),
                 cancellationToken);
 
-        if (transaction is null)
-        {
-            return Results.NotFound();
-        }
+            if (transaction is null)
+            {
+                return Results.NotFound();
+            }
 
-        return Results.Ok(
-            new LendingTransactionResponse(
-                transaction.Id,
-                transaction.EquipmentItemId,
-                transaction.StudentNumber,
-                transaction.CheckedOutUtc,
-                transaction.ReturnedUtc));
+            return Results.Ok(
+                new LendingTransactionResponse(
+                    transaction.Id,
+                    transaction.EquipmentItemId,
+                    transaction.StudentNumber,
+                    transaction.CheckedOutUtc,
+                    transaction.ReturnedUtc));
+        }
+        catch (ReservationConflictException ex)
+        {
+            return Results.Conflict(new { Message = ex.Message });
+        }
     }).RequireAuthorization("StaffOnly");
 
 app.MapGet(

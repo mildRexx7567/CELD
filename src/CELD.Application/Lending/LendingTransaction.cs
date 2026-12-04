@@ -1,4 +1,4 @@
-namespace CELD.Application.Lending;
+﻿namespace CELD.Application.Lending;
 
 public sealed class LendingTransaction
 {
@@ -10,15 +10,19 @@ public sealed class LendingTransaction
         Guid id,
         Guid equipmentItemId,
         string studentNumber,
-        DateTime checkedOutUtc)
+        DateTime checkedOutUtc,
+        Guid? reservationId = null)
     {
         Id = id;
         EquipmentItemId = equipmentItemId;
         StudentNumber = studentNumber;
         CheckedOutUtc = checkedOutUtc;
+        ReservationId = reservationId;
     }
 
     public Guid Id { get; private set; }
+
+    public Guid? ReservationId { get; private set; }
 
     public Guid EquipmentItemId { get; private set; }
 
@@ -28,9 +32,20 @@ public sealed class LendingTransaction
 
     public DateTime? ReturnedUtc { get; private set; }
 
-    public void ReturnItem(
-        DateTime returnedUtc)
+    public void ReturnItem(DateTime returnedUtc)
     {
+        if (ReturnedUtc.HasValue)
+        {
+            throw new ReservationConflictException(
+                "Equipment has already been returned.");
+        }
+
+        if (returnedUtc < CheckedOutUtc)
+        {
+            throw new ArgumentException(
+                "Return date cannot be before checkout date.");
+        }
+
         ReturnedUtc = returnedUtc;
     }
 }

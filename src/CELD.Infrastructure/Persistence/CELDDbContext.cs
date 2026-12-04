@@ -193,12 +193,40 @@ public sealed class CELDDbContext : DbContext
             builder =>
             {
                 builder.HasKey(x => x.Id);
+
+                builder.Property(x => x.Status)
+                    .HasConversion<string>()
+                    .HasMaxLength(20)
+                    .IsRequired()
+                    .IsConcurrencyToken();
+
+                builder.ToTable(table =>
+                {
+                    table.HasCheckConstraint(
+                        "CK_Reservations_ValidStatus",
+                        "\"Status\" IN ('Reserved', 'CheckedOut', 'Returned', 'Cancelled')");
+                });
             });
 
         modelBuilder.Entity<LendingTransaction>(
             builder =>
             {
                 builder.HasKey(x => x.Id);
+
+                builder.HasOne<Reservation>()
+                    .WithMany()
+                    .HasForeignKey(x => x.ReservationId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                builder.HasIndex(x => x.ReservationId)
+                    .IsUnique();
+
+                builder.HasIndex(x => x.EquipmentItemId)
+                    .IsUnique()
+                    .HasFilter("\"ReturnedUtc\" IS NULL");
+
+                builder.Property(x => x.ReturnedUtc)
+                    .IsConcurrencyToken();
             });
     }
 }

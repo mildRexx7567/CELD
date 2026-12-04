@@ -1,4 +1,4 @@
-using CELD.Application.Equipment;
+﻿using CELD.Application.Equipment;
 using CELD.Application.Lending;
 using CELD.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -111,6 +111,8 @@ public sealed class EfEquipmentService
             await _db.Reservations
                 .Where(
                     x =>
+                        (x.Status == ReservationStatus.Reserved ||
+                         x.Status == ReservationStatus.CheckedOut) &&
                         filter.ReservedFromUtc <
                         x.ReservedUntilUtc &&
                         filter.ReservedUntilUtc >

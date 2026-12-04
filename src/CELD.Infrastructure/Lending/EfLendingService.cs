@@ -1,119 +1,182 @@
-using CELD.Application.Lending;
+﻿using CELD.Application.Lending;
 using CELD.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace CELD.Infrastructure.Lending;
 
-public sealed class EfLendingService
- : ILendingService
+public sealed class EfLendingService : ILendingService
 {
- private readonly CELDDbContext _db;
+    private readonly CELDDbContext _db;
 
- public EfLendingService(
- CELDDbContext db)
- {
- _db = db;
- }
+    public EfLendingService(CELDDbContext db)
+    {
+        _db = db;
+    }
 
- public async Task<IReadOnlyList<LendingTransactionView>>
- ListAsync(
- CancellationToken cancellationToken = default)
- {
- return await _db.LendingTransactions
- .Select(
- x => new LendingTransactionView(
- x.Id,
- x.EquipmentItemId,
- x.StudentNumber,
- x.CheckedOutUtc,
- x.ReturnedUtc))
- .ToListAsync(cancellationToken);
- }
+    public async Task<IReadOnlyList<LendingTransactionView>> ListAsync(
+        CancellationToken cancellationToken = default)
+    {
+        return await _db.LendingTransactions
+            .Select(x => new LendingTransactionView(
+                x.Id,
+                x.EquipmentItemId,
+                x.StudentNumber,
+                x.CheckedOutUtc,
+                x.ReturnedUtc))
+            .ToListAsync(cancellationToken);
+    }
 
- public async Task<LendingTransactionView>
- CheckoutAsync(
- CheckoutEquipmentCommand command,
- CancellationToken cancellationToken = default)
- {
- var activeLoans =
- await _db.LendingTransactions
- .CountAsync(
- x =>
- x.StudentNumber ==
- command.StudentNumber &&
- x.ReturnedUtc == null,
- cancellationToken);
+    public async Task<LendingTransactionView> CheckoutAsync(
+        CheckoutEquipmentCommand command,
+        CancellationToken cancellationToken = default)
+    {
+        if (!command.ReservationId.HasValue ||
+            command.ReservationId.Value == Guid.Empty)
+        {
+            throw new ArgumentException(
+                "A reservation is required for checkout.");
+        }
 
- if (activeLoans >= 2)
- {
- throw new InvalidOperationException(
- "Students cannot have more than 2 active equipment loans.");
- }
+        var reservation = await _db.Reservations
+            .FirstOrDefaultAsync(
+                x => x.Id == command.ReservationId.Value,
+                cancellationToken);
 
- var openTransaction =
- await _db.LendingTransactions
- .AnyAsync(
- x =>
- x.EquipmentItemId ==
- command.EquipmentItemId &&
- x.ReturnedUtc == null,
- cancellationToken);
+        if (reservation is null)
+        {
+            throw new KeyNotFoundException(
+                "Reservation not found.");
+        }
 
- if (openTransaction)
- {
- throw new InvalidOperationException(
- "Equipment is already checked out.");
- }
+        if (reservation.Status != ReservationStatus.Reserved)
+        {
+            throw new ReservationConflictException(
+                "Reservation is not available for checkout.");
+        }
 
- var transaction =
- new LendingTransaction(
- Guid.NewGuid(),
- command.EquipmentItemId,
- command.StudentNumber,
- DateTime.UtcNow);
+        if (reservation.EquipmentItemId != command.EquipmentItemId ||
+            reservation.StudentNumber != command.StudentNumber)
+        {
+            throw new ReservationConflictException(
+                "Equipment or student does not match the reservation.");
+        }
 
- _db.LendingTransactions.Add(
- transaction);
+        var activeLoans = await _db.LendingTransactions
+            .CountAsync(
+                x => x.StudentNumber == command.StudentNumber &&
+                     x.ReturnedUtc == null,
+                cancellationToken);
 
- await _db.SaveChangesAsync(
- cancellationToken);
+        if (activeLoans >= 2)
+        {
+            throw new ReservationConflictException(
+                "Students cannot have more than 2 active equipment loans.");
+        }
 
- return new LendingTransactionView(
- transaction.Id,
- transaction.EquipmentItemId,
- transaction.StudentNumber,
- transaction.CheckedOutUtc,
- transaction.ReturnedUtc);
- }
+        var openTransaction = await _db.LendingTransactions
+            .AnyAsync(
+                x => x.EquipmentItemId == command.EquipmentItemId &&
+                     x.ReturnedUtc == null,
+                cancellationToken);
 
- public async Task<LendingTransactionView?>
- ReturnAsync(
- ReturnEquipmentCommand command,
- CancellationToken cancellationToken = default)
- {
- var transaction =
- await _db.LendingTransactions
- .FirstOrDefaultAsync(
- x => x.Id ==
- command.LendingTransactionId,
- cancellationToken);
+        if (openTransaction)
+        {
+            throw new ReservationConflictException(
+                "Equipment is already checked out.");
+        }
 
- if (transaction is null)
- {
- return null;
- }
+        reservation.Checkout();
 
- transaction.ReturnItem(
- DateTime.UtcNow);
+        var transaction = new LendingTransaction(
+            Guid.NewGuid(),
+            reservation.EquipmentItemId,
+            reservation.StudentNumber,
+            DateTime.UtcNow,
+            reservation.Id);
 
- await _db.SaveChangesAsync(
- cancellationToken);
+        _db.LendingTransactions.Add(transaction);
 
- return new LendingTransactionView(
- transaction.Id,
- transaction.EquipmentItemId,
- transaction.StudentNumber,
- transaction.CheckedOutUtc,
- transaction.ReturnedUtc);
- }
+        await SaveChangesAsync(cancellationToken);
+
+        return new LendingTransactionView(
+            transaction.Id,
+            transaction.EquipmentItemId,
+            transaction.StudentNumber,
+            transaction.CheckedOutUtc,
+            transaction.ReturnedUtc);
+    }
+
+    public async Task<LendingTransactionView?> ReturnAsync(
+        ReturnEquipmentCommand command,
+        CancellationToken cancellationToken = default)
+    {
+        var transaction = await _db.LendingTransactions
+            .FirstOrDefaultAsync(
+                x => x.Id == command.LendingTransactionId,
+                cancellationToken);
+
+        if (transaction is null)
+        {
+            return null;
+        }
+
+        if (transaction.ReturnedUtc.HasValue)
+        {
+            throw new ReservationConflictException(
+                "Equipment has already been returned.");
+        }
+
+        if (transaction.ReservationId.HasValue)
+        {
+            var reservation = await _db.Reservations
+                .FirstOrDefaultAsync(
+                    x => x.Id == transaction.ReservationId.Value,
+                    cancellationToken);
+
+            if (reservation is null)
+            {
+                throw new ReservationConflictException(
+                    "Associated reservation not found.");
+            }
+
+            reservation.Return();
+        }
+
+        transaction.ReturnItem(DateTime.UtcNow);
+
+        await SaveChangesAsync(cancellationToken);
+
+        return new LendingTransactionView(
+            transaction.Id,
+            transaction.EquipmentItemId,
+            transaction.StudentNumber,
+            transaction.CheckedOutUtc,
+            transaction.ReturnedUtc);
+    }
+
+    private async Task SaveChangesAsync(
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            throw new ReservationConflictException(
+                "The record was modified by another operation.",
+                ex);
+        }
+        catch (DbUpdateException ex)
+            when (ex.InnerException is PostgresException pg &&
+                  pg.SqlState == "23505" &&
+                  (pg.ConstraintName == "IX_LendingTransactions_EquipmentItemId" ||
+                   pg.ConstraintName == "IX_LendingTransactions_ReservationId"))
+        {
+            throw new ReservationConflictException(
+                "A conflicting checkout already exists.",
+                ex);
+        }
+    }
 }
