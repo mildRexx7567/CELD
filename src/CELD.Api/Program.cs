@@ -93,6 +93,14 @@ builder.Services.AddAuthorization(options =>
 
 var app = builder.Build();
 
+if (app.Environment.IsDevelopment() &&
+    app.Configuration.GetValue<bool>("Seed:Enabled"))
+{
+    await UserSeeder.SeedAsync(
+        app.Services,
+        app.Configuration);
+}
+
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -581,3 +589,4 @@ app.Run();
 public partial class Program
 {
 }
+

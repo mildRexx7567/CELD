@@ -1,3 +1,4 @@
+﻿import { celdApi } from "../api/celdApi";
 import {
     Link,
     useNavigate
@@ -17,12 +18,19 @@ export default function Navbar() {
     const role =
         user?.role;
 
-    const logout = () => {
-        localStorage.clear();
+    const logout = async () => {
+        try {
+            await celdApi.post("/auth/logout");
+        } catch {
+            alert("Server logout could not be confirmed.");
+        } finally {
+            sessionStorage.removeItem("token");
+            localStorage.removeItem("user");
 
-        navigate("/login");
+            navigate("/login", { replace: true });
 
-        window.location.reload();
+            window.location.reload();
+        }
     };
 
     return (

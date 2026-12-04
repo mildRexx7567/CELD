@@ -1,7 +1,8 @@
-import {
+﻿import {
     BrowserRouter,
     Routes,
-    Route
+    Route,
+    Navigate
 } from "react-router-dom";
 
 import DashboardPage from "./pages/DashboardPage";
@@ -14,102 +15,104 @@ import LoginPage from "./pages/LoginPage";
 import Navbar from "./components/Navbar";
 
 export default function App() {
-    const user =
-        JSON.parse(
-            localStorage.getItem(
-                "user"
-            ) ?? "null"
-        );
+    const user = JSON.parse(
+        localStorage.getItem("user") ?? "null"
+    );
+
+    const token = sessionStorage.getItem("token");
+
+    const isAuthenticated = Boolean(
+        token && user &&
+        (user.role === "Staff" || user.role === "Student")
+    );
+
+    const isStaff =
+        isAuthenticated && user?.role === "Staff";
 
     return (
         <BrowserRouter>
 
-            {user && <Navbar />}
+            {isAuthenticated && <Navbar />}
 
             <Routes>
 
                 <Route
                     path="/"
                     element={
-                        user
-                            ? (
-                                <DashboardPage />
-                            )
-                            : (
-                                <LoginPage />
-                            )
+                        <Navigate
+                            to={isAuthenticated ? "/dashboard" : "/login"}
+                            replace
+                        />
                     }
                 />
 
                 <Route
                     path="/login"
                     element={
-                        <LoginPage />
+                        isAuthenticated
+                            ? <Navigate to="/dashboard" replace />
+                            : <LoginPage />
                     }
                 />
 
                 <Route
                     path="/dashboard"
                     element={
-                        user
-                            ? (
-                                <DashboardPage />
-                            )
-                            : (
-                                <LoginPage />
-                            )
+                        isAuthenticated
+                            ? <DashboardPage />
+                            : <Navigate to="/login" replace />
                     }
                 />
 
                 <Route
                     path="/equipment"
                     element={
-                        user
-                            ? (
-                                <EquipmentPage />
-                            )
-                            : (
-                                <LoginPage />
-                            )
+                        !isAuthenticated
+                            ? <Navigate to="/login" replace />
+                            : isStaff
+                                ? <EquipmentPage />
+                                : <Navigate to="/dashboard" replace />
                     }
                 />
 
                 <Route
                     path="/students"
                     element={
-                        user
-                            ? (
-                                <StudentsPage />
-                            )
-                            : (
-                                <LoginPage />
-                            )
+                        !isAuthenticated
+                            ? <Navigate to="/login" replace />
+                            : isStaff
+                                ? <StudentsPage />
+                                : <Navigate to="/dashboard" replace />
                     }
                 />
 
                 <Route
                     path="/reservations"
                     element={
-                        user
-                            ? (
-                                <ReservationsPage />
-                            )
-                            : (
-                                <LoginPage />
-                            )
+                        isAuthenticated
+                            ? <ReservationsPage />
+                            : <Navigate to="/login" replace />
                     }
                 />
 
                 <Route
                     path="/lending"
                     element={
-                        user
-                            ? (
-                                <LendingPage />
-                            )
-                            : (
-                                <LoginPage />
-                            )
+                        !isAuthenticated
+                            ? <Navigate to="/login" replace />
+                            : isStaff
+                                ? <LendingPage />
+                                : <Navigate to="/dashboard" replace />
+                    }
+                />
+
+                <Route
+                    path="*"
+                    element={
+                        <Navigate
+                            to={isAuthenticated ? "/dashboard" : "/login"}
+                            replace
+                        />
                     }
                 />
 

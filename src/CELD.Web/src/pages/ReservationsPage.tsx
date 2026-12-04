@@ -76,12 +76,12 @@ export default function ReservationsPage() {
                     response.data
                 ));
 
-        celdApi
-            .get("/students")
-            .then(response =>
-                setStudents(
-                    response.data
-                ));
+        if (isStaff) {
+            celdApi
+                .get("/students")
+                .then(response =>
+                    setStudents(response.data));
+        }
     }, []);
 
     const createReservation = async () => {
@@ -90,7 +90,7 @@ export default function ReservationsPage() {
                 "/reservations",
                 {
                     equipmentItemId,
-                    studentNumber,
+                    studentNumber: isStudent ? user.studentNumber : studentNumber,
                     reservedFromUtc: new Date(reservedFromUtc).toISOString(),
                     reservedUntilUtc: new Date(reservedUntilUtc).toISOString()
                 });
@@ -201,7 +201,8 @@ export default function ReservationsPage() {
                     )}
                 </select>
 
-                <select
+                {isStaff && (
+                    <select
                     className="form-select mb-2"
                     value={studentNumber}
                     onChange={e =>
@@ -239,6 +240,20 @@ export default function ReservationsPage() {
                         )
                     )}
                 </select>
+                )}
+
+                {isStudent && (
+                    <div className="mb-2">
+                        <label className="form-label">
+                            Student Number
+                        </label>
+                        <input
+                            className="form-control"
+                            value={user?.studentNumber ?? ""}
+                            readOnly
+                        />
+                    </div>
+                )}
 
                 <input
                     type="datetime-local"
@@ -374,3 +389,6 @@ export default function ReservationsPage() {
         </div>
     );
 }
+
+
+

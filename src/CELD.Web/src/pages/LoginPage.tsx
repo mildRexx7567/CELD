@@ -1,3 +1,4 @@
+﻿import { celdApi } from "../api/celdApi";
 import { useState } from "react";
 
 export default function LoginPage() {
@@ -7,46 +8,38 @@ export default function LoginPage() {
     const [password, setPassword] =
         useState("");
 
-    const handleLogin = () => {
-        if (
-            username === "admin" &&
-            password === "admin123"
-        ) {
+    const [loading, setLoading] = useState(false);
+
+    const handleLogin = async () => {
+        if (loading) return;
+
+        setLoading(true);
+
+        try {
+            const response = await celdApi.post(
+                "/auth/login",
+                { username, password }
+            );
+
+            const user = response.data;
+
+            sessionStorage.setItem("token", user.token);
+
             localStorage.setItem(
                 "user",
                 JSON.stringify({
-                    username: "admin",
-                    role: "Staff"
+                    username: user.username,
+                    role: user.role,
+                    studentNumber: user.studentNumber
                 })
             );
 
-            window.location.href =
-                "/dashboard";
-
-            return;
+            window.location.href = "/dashboard";
+        } catch {
+            alert("Login failed. Verify your credentials and connection.");
+        } finally {
+            setLoading(false);
         }
-
-        if (
-            username === "student1" &&
-            password === "student123"
-        ) {
-            localStorage.setItem(
-                "user",
-                JSON.stringify({
-                    username: "student1",
-                    role: "Student"
-                })
-            );
-
-            window.location.href =
-                "/dashboard";
-
-            return;
-        }
-
-        alert(
-            "Invalid username or password."
-        );
     };
 
     return (
@@ -129,54 +122,10 @@ export default function LoginPage() {
 
                     <button
                         className="btn btn-dark w-100"
-                        onClick={handleLogin}
+                        onClick={handleLogin} disabled={loading}
                     >
-                        Sign In
+                        {loading ? "Signing in..." : "Sign In"}
                     </button>
-
-                    <hr />
-
-                    <div
-                        className="small"
-                        style={{
-                            color: "#6c757d"
-                        }}
-                    >
-                        <strong>
-                            Demo Accounts
-                        </strong>
-
-                        <br />
-                        <br />
-
-                        <strong>
-                            Staff
-                        </strong>
-
-                        <br />
-
-                        Username: admin
-
-                        <br />
-
-                        Password: admin123
-
-                        <br />
-                        <br />
-
-                        <strong>
-                            Student
-                        </strong>
-
-                        <br />
-
-                        Username: student1
-
-                        <br />
-
-                        Password: student123
-
-                    </div>
 
                 </div>
             </div>
