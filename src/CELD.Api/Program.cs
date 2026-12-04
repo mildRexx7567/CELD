@@ -1,3 +1,6 @@
+﻿using Microsoft.AspNetCore.Authentication;
+using CELD.Api.Security;
+using CELD.Application.User;
 using CELD.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using CELD.Application.Equipment;
@@ -64,9 +67,62 @@ builder.Services.AddScoped<
     ILendingService,
     EfLendingService>();
 
+builder.Services.AddScoped<PasswordService>();
+builder.Services.AddScoped<SessionService>();
+builder.Services.AddScoped<AuthService>();
+
+builder.Services
+    .AddAuthentication("Session")
+    .AddScheme<AuthenticationSchemeOptions,
+        SessionAuthenticationHandler>("Session", _ => { });
+
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("StaffOnly", policy =>
+        policy.RequireRole("Staff"));
+
+    options.AddPolicy("StaffOrStudent", policy =>
+        policy.RequireRole("Staff", "Student"));
+
+    options.FallbackPolicy =
+        new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
+            .RequireAuthenticatedUser()
+            .RequireRole("Staff", "Student")
+            .Build();
+});
+
 var app = builder.Build();
 
 app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapPost("/api/auth/logout", async (
+    HttpContext context,
+    SessionService sessions) =>
+{
+    var header = context.Request.Headers.Authorization.ToString();
+
+    var token = header[7..].Trim();
+
+    await sessions.RevokeAsync(token);
+
+    return Results.NoContent();
+}).RequireAuthorization();
+
+
+app.MapPost("/api/auth/login", async (
+    LoginRequest request,
+    AuthService authService) =>
+{
+    var result = await authService.LoginAsync(request);
+
+    if (result is null)
+        return Results.Unauthorized();
+
+    return Results.Ok(result);
+}).AllowAnonymous();
+
 
 app.MapGet(
     "/api/status",
@@ -84,7 +140,7 @@ app.MapGet(
             Api = "OK",
             Database = "OK"
         });
-    });
+    }).AllowAnonymous();
 
 app.MapGet(
     "/api/equipment",
@@ -101,7 +157,7 @@ app.MapGet(
                 cancellationToken);
 
         return Results.Ok(equipment);
-    });
+    }).RequireAuthorization("StaffOrStudent");
 
 app.MapGet(
     "/api/equipment/{id:guid}",
@@ -121,7 +177,7 @@ app.MapGet(
         }
 
         return Results.Ok(equipment);
-    });
+    }).RequireAuthorization("StaffOrStudent");
 
 app.MapGet(
     "/api/students",
@@ -144,7 +200,7 @@ app.MapGet(
                     x.FirstName,
                     x.LastName,
                     x.Email)));
-    });
+    }).RequireAuthorization("StaffOnly");
 
 app.MapPost(
     "/api/students",
@@ -168,16 +224,26 @@ app.MapPost(
                 student.FirstName,
                 student.LastName,
                 student.Email));
-    });
+    }).RequireAuthorization("StaffOnly");
 
 app.MapGet(
     "/api/reservations",
     async (
+        HttpContext context,
         Guid? equipmentItemId,
         string? studentNumber,
         IReservationService reservationService,
         CancellationToken cancellationToken) =>
     {
+        if (context.User.IsInRole("Student"))
+        {
+            studentNumber = context.User
+                .FindFirst("StudentNumber")?.Value;
+
+            if (string.IsNullOrWhiteSpace(studentNumber))
+                return Results.Forbid();
+        }
+
         var reservations =
             await reservationService.ListAsync(
                 new ReservationSearchFilter(
@@ -193,11 +259,12 @@ app.MapGet(
                     x.StudentNumber,
                     x.ReservedFromUtc,
                     x.ReservedUntilUtc)));
-    });
+    }).RequireAuthorization("StaffOrStudent");
 
 app.MapGet(
     "/api/reservations/{id:guid}",
     async (
+        HttpContext context,
         Guid id,
         IReservationService reservationService,
         CancellationToken cancellationToken) =>
@@ -212,6 +279,16 @@ app.MapGet(
             return Results.NotFound();
         }
 
+        if (context.User.IsInRole("Student"))
+        {
+            var studentNumber = context.User
+                .FindFirst("StudentNumber")?.Value;
+
+            if (string.IsNullOrWhiteSpace(studentNumber) ||
+                reservation.StudentNumber != studentNumber)
+                return Results.NotFound();
+        }
+
         return Results.Ok(
             new ReservationResponse(
                 reservation.Id,
@@ -219,20 +296,32 @@ app.MapGet(
                 reservation.StudentNumber,
                 reservation.ReservedFromUtc,
                 reservation.ReservedUntilUtc));
-    });
+    }).RequireAuthorization("StaffOrStudent");
 
 app.MapPost(
     "/api/reservations",
     async (
+        HttpContext context,
         CreateReservationRequest request,
         IReservationService reservationService,
         CancellationToken cancellationToken) =>
     {
+        var studentNumber = request.StudentNumber;
+
+        if (context.User.IsInRole("Student"))
+        {
+            studentNumber = context.User
+                .FindFirst("StudentNumber")?.Value;
+
+            if (string.IsNullOrWhiteSpace(studentNumber))
+                return Results.Forbid();
+        }
+
         var reservation =
             await reservationService.CreateAsync(
                 new CreateReservationCommand(
                     request.EquipmentItemId,
-                    request.StudentNumber,
+                    studentNumber,
                     request.ReservedFromUtc,
                     request.ReservedUntilUtc),
                 cancellationToken);
@@ -244,7 +333,7 @@ app.MapPost(
                 reservation.StudentNumber,
                 reservation.ReservedFromUtc,
                 reservation.ReservedUntilUtc));
-    });
+    }).RequireAuthorization("StaffOrStudent");
 
 app.MapGet(
     "/api/lending",
@@ -264,7 +353,7 @@ app.MapGet(
                     x.StudentNumber,
                     x.CheckedOutUtc,
                     x.ReturnedUtc)));
-    });
+    }).RequireAuthorization("StaffOnly");
 
 app.MapPost(
     "/api/lending/checkout",
@@ -287,7 +376,7 @@ app.MapPost(
                 transaction.StudentNumber,
                 transaction.CheckedOutUtc,
                 transaction.ReturnedUtc));
-    });
+    }).RequireAuthorization("StaffOnly");
 
 app.MapPost(
     "/api/lending/{id:guid}/return",
@@ -314,7 +403,7 @@ app.MapPost(
                 transaction.StudentNumber,
                 transaction.CheckedOutUtc,
                 transaction.ReturnedUtc));
-    });
+    }).RequireAuthorization("StaffOnly");
 
 app.MapGet(
     "/api/equipment/availability",
@@ -328,7 +417,7 @@ app.MapGet(
                     cancellationToken);
 
         return Results.Ok(availability);
-    });
+    }).RequireAuthorization("StaffOrStudent");
     
 app.MapGet(
     "/api/equipment/availability-range",
@@ -348,7 +437,7 @@ app.MapGet(
 
         return Results.Ok(
             availability);
-    });
+    }).RequireAuthorization("StaffOrStudent");
 
 app.MapDelete(
     "/api/reservations/{id:guid}",
@@ -369,7 +458,7 @@ app.MapDelete(
         }
 
         return Results.NoContent();
-    });
+    }).RequireAuthorization("StaffOnly");
 
     app.MapGet(
     "/api/students/{studentNumber}/reservations",
@@ -386,7 +475,7 @@ app.MapDelete(
 
         return Results.Ok(
             reservations);
-    });
+    }).RequireAuthorization("StaffOnly");
     
 app.MapGet(
     "/api/equipment/{id:guid}/history",
@@ -403,7 +492,7 @@ app.MapGet(
 
         return Results.Ok(
             history);
-    });
+    }).RequireAuthorization("StaffOnly");
     
     app.MapGet(
     "/api/equipment/{id:guid}/reservations",
@@ -420,7 +509,7 @@ app.MapGet(
 
         return Results.Ok(
             history);
-    });
+    }).RequireAuthorization("StaffOnly");
 
 app.MapPost(
     "/api/equipment",
@@ -439,7 +528,7 @@ app.MapPost(
 
         return Results.Ok(
             equipment);
-    });
+    }).RequireAuthorization("StaffOnly");
 
 app.MapPatch(
     "/api/equipment/{id:guid}",
@@ -465,7 +554,7 @@ app.MapPatch(
 
         return Results.Ok(
             equipment);
-    });
+    }).RequireAuthorization("StaffOnly");
 
 app.MapDelete(
     "/api/equipment/{id:guid}",
@@ -485,7 +574,7 @@ app.MapDelete(
         }
 
         return Results.NoContent();
-    });
+    }).RequireAuthorization("StaffOnly");
     
 app.Run();
 

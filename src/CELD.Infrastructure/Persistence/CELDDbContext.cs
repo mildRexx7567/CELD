@@ -1,5 +1,6 @@
-using CELD.Application.Equipment;
+﻿using CELD.Application.Equipment;
 using CELD.Application.Lending;
+using CELD.Application.User;
 using Microsoft.EntityFrameworkCore;
 
 namespace CELD.Infrastructure.Persistence;
@@ -27,9 +28,52 @@ public sealed class CELDDbContext : DbContext
     public DbSet<LendingTransaction>
         LendingTransactions => Set<LendingTransaction>();
 
+    public DbSet<User> Users => Set<User>();
+
+    public DbSet<UserSession> UserSessions => Set<UserSession>();
+
     protected override void OnModelCreating(
         ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<User>(builder =>
+        {
+            builder.HasKey(x => x.Id);
+
+            builder.Property(x => x.Username)
+                .IsRequired()
+                .HasMaxLength(100);
+
+            builder.HasIndex(x => x.Username)
+                .IsUnique();
+
+            builder.Property(x => x.PasswordHash)
+                .IsRequired();
+
+            builder.Property(x => x.Role)
+                .HasConversion<string>()
+                .HasMaxLength(20);
+
+            builder.Property(x => x.StudentNumber)
+                .HasMaxLength(50);
+        });
+
+        modelBuilder.Entity<UserSession>(builder =>
+        {
+            builder.HasKey(x => x.Id);
+
+            builder.Property(x => x.TokenHash)
+                .IsRequired()
+                .HasMaxLength(64);
+
+            builder.HasIndex(x => x.TokenHash)
+                .IsUnique();
+
+            builder.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder.Entity<EquipmentCategory>(
             builder =>
             {
