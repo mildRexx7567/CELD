@@ -325,22 +325,42 @@ app.MapPost(
                 return Results.Forbid();
         }
 
-        var reservation =
-            await reservationService.CreateAsync(
-                new CreateReservationCommand(
-                    request.EquipmentItemId,
-                    studentNumber,
-                    request.ReservedFromUtc,
-                    request.ReservedUntilUtc),
-                cancellationToken);
+        if (request.ReservedFromUtc.Kind != DateTimeKind.Utc ||
+            request.ReservedUntilUtc.Kind != DateTimeKind.Utc ||
+            request.ReservedFromUtc >= request.ReservedUntilUtc)
+        {
+            return Results.BadRequest(new
+            {
+                Message = "Invalid reservation period. Use UTC dates and ensure end is after start."
+            });
+        }
 
-        return Results.Ok(
-            new ReservationResponse(
-                reservation.Id,
-                reservation.EquipmentItemId,
-                reservation.StudentNumber,
-                reservation.ReservedFromUtc,
-                reservation.ReservedUntilUtc));
+        try
+        {
+            var reservation =
+                await reservationService.CreateAsync(
+                    new CreateReservationCommand(
+                        request.EquipmentItemId,
+                        studentNumber,
+                        request.ReservedFromUtc,
+                        request.ReservedUntilUtc),
+                    cancellationToken);
+
+            return Results.Ok(
+                new ReservationResponse(
+                    reservation.Id,
+                    reservation.EquipmentItemId,
+                    reservation.StudentNumber,
+                    reservation.ReservedFromUtc,
+                    reservation.ReservedUntilUtc));
+        }
+        catch (ReservationConflictException ex)
+        {
+            return Results.Conflict(new
+            {
+                Message = ex.Message
+            });
+        }
     }).RequireAuthorization("StaffOrStudent");
 
 app.MapGet(
@@ -589,4 +609,3 @@ app.Run();
 public partial class Program
 {
 }
-
