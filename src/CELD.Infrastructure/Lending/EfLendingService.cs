@@ -1,4 +1,4 @@
-﻿using CELD.Application.Lending;
+using CELD.Application.Lending;
 using CELD.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -65,18 +65,6 @@ public sealed class EfLendingService : ILendingService
         {
             throw new ReservationConflictException(
                 "Equipment or student does not match the reservation.");
-        }
-
-        var activeLoans = await _db.LendingTransactions
-            .CountAsync(
-                x => x.StudentNumber == command.StudentNumber &&
-                     x.ReturnedUtc == null,
-                cancellationToken);
-
-        if (activeLoans >= 2)
-        {
-            throw new ReservationConflictException(
-                "Students cannot have more than 2 active equipment loans.");
         }
 
         var openTransaction = await _db.LendingTransactions

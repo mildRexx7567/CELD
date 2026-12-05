@@ -58,19 +58,6 @@ public sealed class EfReservationService : IReservationService
                 "Reservation end must be after reservation start.");
         }
 
-        var activeReservations =
-            await _db.Reservations.CountAsync(
-                x => x.StudentNumber == command.StudentNumber &&
-                     (x.Status == ReservationStatus.Reserved ||
-                      x.Status == ReservationStatus.CheckedOut),
-                cancellationToken);
-
-        if (activeReservations >= 3)
-        {
-            throw new ReservationConflictException(
-                "Students cannot have more than 3 active reservations.");
-        }
-
         var conflict = await _db.Reservations.AnyAsync(
             x => x.EquipmentItemId == command.EquipmentItemId &&
                  (x.Status == ReservationStatus.Reserved ||

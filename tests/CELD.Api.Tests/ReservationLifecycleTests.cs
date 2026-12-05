@@ -312,4 +312,123 @@ public sealed class ReservationLifecycleTests
 
         await VerifyRebookingAsync(student, equipmentId, start.AddDays(3));
     }
+
+    [Fact]
+    public async Task Student_CanReserveFourItemsAndCheckoutThree()
+    {
+        using var admin = await LoginAsync();
+        using var student = await LoginAsync(true);
+        using var publicClient = _factory.CreateClient();
+
+        var response = await publicClient.GetAsync(
+            "/api/equipment/availability");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var items = await response.Content
+            .ReadFromJsonAsync<JsonElement>();
+
+        var equipmentIds = items.EnumerateArray()
+            .Where(x => x.GetProperty("isAvailable").GetBoolean())
+            .Select(x => x.GetProperty("equipmentItemId").GetGuid())
+            .Take(4)
+            .ToArray();
+
+        Assert.Equal(4, equipmentIds.Length);
+
+        var reservations = new List<(Guid Id, Guid EquipmentId)>();
+        var loans = new Dictionary<Guid, Guid>();
+        var start = DateTime.UtcNow.AddDays(1);
+
+        try
+        {
+            foreach (var equipmentId in equipmentIds)
+            {
+                var id = await CreateReservationAsync(
+                    student, equipmentId, start);
+
+                reservations.Add((id, equipmentId));
+
+                await VerifyAvailabilityAsync(equipmentId, false);
+            }
+
+            Assert.Equal(4, reservations.Count);
+
+            foreach (var reservation in reservations.Take(3))
+            {
+                var checkout = await admin.PostAsJsonAsync(
+                    "/api/lending/checkout",
+                    new
+                    {
+                        reservationId = reservation.Id,
+                        equipmentItemId = reservation.EquipmentId,
+                        studentNumber = "999000001"
+                    });
+
+                Assert.Equal(HttpStatusCode.OK, checkout.StatusCode);
+
+                var body = await checkout.Content
+                    .ReadFromJsonAsync<JsonElement>();
+
+                loans.Add(
+                    reservation.Id,
+                    body.GetProperty("id").GetGuid());
+
+                await VerifyAvailabilityAsync(
+                    reservation.EquipmentId, false);
+            }
+
+            Assert.Equal(3, loans.Count);
+
+            await VerifyReservationConflictAsync(
+                student, equipmentIds[0], start.AddDays(2));
+        }
+        finally
+        {
+            foreach (var reservation in reservations)
+            {
+                if (loans.TryGetValue(reservation.Id, out var loanId))
+                {
+                    var returned = await admin.PostAsync(
+                        $"/api/lending/{loanId}/return", null);
+
+                    Assert.Equal(
+                        HttpStatusCode.OK, returned.StatusCode);
+                }
+                else
+                {
+                    var cancelled = await student.DeleteAsync(
+                        $"/api/reservations/{reservation.Id}");
+
+                    Assert.Equal(
+                        HttpStatusCode.NoContent, cancelled.StatusCode);
+                }
+            }
+        }
+
+        foreach (var reservation in reservations)
+        {
+            await VerifyAvailabilityAsync(
+                reservation.EquipmentId, true);
+
+            if (loans.ContainsKey(reservation.Id))
+            {
+                await VerifyAuditAsync(
+                    reservation.Id,
+                    "Returned",
+                    "Created",
+                    "CheckedOut",
+                    "Returned");
+            }
+            else
+            {
+                await VerifyAuditAsync(
+                    reservation.Id,
+                    "Cancelled",
+                    "Created",
+                    "Cancelled");
+            }
+        }
+    }
+
 }
