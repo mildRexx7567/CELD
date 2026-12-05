@@ -18,18 +18,20 @@ public sealed class ReservationConcurrencyTests
         _factory = factory;
     }
 
-    private async Task<HttpClient> LoginAsync()
+    private async Task<HttpClient> LoginAsync(
+        string username,
+        string passwordVariable)
     {
         var client = _factory.CreateClient();
 
         var password = Environment.GetEnvironmentVariable(
-            "CELD_TEST_STUDENT_PASSWORD");
+            passwordVariable);
 
         Assert.False(string.IsNullOrWhiteSpace(password));
 
         var response = await client.PostAsJsonAsync(
             "/api/auth/login",
-            new { username = "student1", password });
+            new { username, password });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -52,8 +54,13 @@ public sealed class ReservationConcurrencyTests
     public async Task ConcurrentReservations_OnlyOneSucceeds(
         bool differentDates)
     {
-        using var clientA = await LoginAsync();
-        using var clientB = await LoginAsync();
+        using var clientA = await LoginAsync(
+            "student1",
+            "CELD_TEST_STUDENT_PASSWORD");
+
+        using var clientB = await LoginAsync(
+            "student2",
+            "CELD_TEST_STUDENT2_PASSWORD");
 
         var equipmentId = Guid.Parse(
             "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbe");
@@ -81,10 +88,12 @@ public sealed class ReservationConcurrencyTests
         var requestB = new
         {
             equipmentItemId = equipmentId,
-            studentNumber = "999000001",
+            studentNumber = "999000002",
             reservedFromUtc = secondStart,
             reservedUntilUtc = secondEnd
         };
+
+        var clients = new[] { clientA, clientB };
 
         var responses = await Task.WhenAll(
             clientA.PostAsJsonAsync("/api/reservations", requestA),
@@ -98,6 +107,25 @@ public sealed class ReservationConcurrencyTests
             Assert.Single(responses,
                 r => r.StatusCode == HttpStatusCode.Conflict);
 
+            var winnerIndex =
+                responses[0].StatusCode == HttpStatusCode.OK
+                    ? 0 : 1;
+
+            var expectedStudentNumber =
+                winnerIndex == 0
+                    ? "999000001"
+                    : "999000002";
+
+            var winnerBody = JsonSerializer.Deserialize<JsonElement>(await responses[winnerIndex]
+                .Content.ReadAsStringAsync());
+
+            var winnerId =
+                winnerBody.GetProperty("id").GetGuid();
+
+            Assert.Equal(
+                expectedStudentNumber,
+                winnerBody.GetProperty("studentNumber").GetString());
+
             var connectionString =
                 TestDatabase.GetConnectionString();
 
@@ -108,25 +136,46 @@ public sealed class ReservationConcurrencyTests
 
             await using var db = new CELDDbContext(options);
 
-            var count = await db.Reservations.CountAsync(r =>
-                r.EquipmentItemId == equipmentId &&
-                (r.Status == ReservationStatus.Reserved ||
-                 r.Status == ReservationStatus.CheckedOut));
+            var activeReservations = await db.Reservations
+                .Where(r =>
+                    r.EquipmentItemId == equipmentId &&
+                    (r.Status == ReservationStatus.Reserved ||
+                     r.Status == ReservationStatus.CheckedOut))
+                .ToListAsync();
 
-            Assert.Equal(1, count);
+            var saved = Assert.Single(activeReservations);
+
+            Assert.Equal(winnerId, saved.Id);
+
+            Assert.Equal(
+                expectedStudentNumber,
+                saved.StudentNumber);
+
+            Assert.Equal(
+                ReservationStatus.Reserved,
+                saved.Status);
+
+            var loserIndex = 1 - winnerIndex;
+
+            var forbiddenCancel = await clients[loserIndex]
+                .DeleteAsync($"/api/reservations/{winnerId}");
+
+            Assert.Equal(
+                HttpStatusCode.NotFound,
+                forbiddenCancel.StatusCode);
         }
         finally
         {
-            foreach (var response in responses)
+            for (var i = 0; i < responses.Length; i++)
             {
-                if (response.StatusCode == HttpStatusCode.OK)
+                if (responses[i].StatusCode == HttpStatusCode.OK)
                 {
-                    var body = await response.Content
-                        .ReadFromJsonAsync<JsonElement>();
+                    var body = JsonSerializer.Deserialize<JsonElement>(await responses[i].Content
+                        .ReadAsStringAsync());
 
                     var id = body.GetProperty("id").GetGuid();
 
-                    var cancel = await clientA.DeleteAsync(
+                    var cancel = await clients[i].DeleteAsync(
                         $"/api/reservations/{id}");
 
                     Assert.Equal(

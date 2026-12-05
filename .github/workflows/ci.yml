@@ -1,4 +1,4 @@
-﻿name: CELD Continuous Integration
+name: CELD Continuous Integration
 
 on:
   push:
@@ -33,6 +33,7 @@ jobs:
       ConnectionStrings__CELD: "Host=localhost;Port=5432;Database=celd_test;Username=celd_test;Password=celd_test_password"
       CELD_TEST_ADMIN_PASSWORD: "CI_Admin_Test_2026!"
       CELD_TEST_STUDENT_PASSWORD: "CI_Student_Test_2026!"
+      CELD_TEST_STUDENT2_PASSWORD: "CI_Student2_Test_2026!"
       Seed__Enabled: "false"
 
     steps:

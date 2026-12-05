@@ -1,4 +1,4 @@
-﻿using CELD.Api.Security;
+using CELD.Api.Security;
 using CELD.Application.Lending;
 using CELD.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -78,7 +78,15 @@ public static class TestDataSeeder
                             Environment.GetEnvironmentVariable(
                                 "CELD_TEST_STUDENT_PASSWORD"),
 
-                        ["Seed:StudentNumber"] = "999000001"
+                        ["Seed:StudentNumber"] = "999000001",
+
+                        ["Seed:Student2Password"] =
+                            Environment.GetEnvironmentVariable(
+                                "CELD_TEST_STUDENT2_PASSWORD")
+                            ?? throw new InvalidOperationException(
+                                "Missing second student test password."),
+
+                        ["Seed:Student2Number"] = "999000002"
                     })
                 .Build();
 

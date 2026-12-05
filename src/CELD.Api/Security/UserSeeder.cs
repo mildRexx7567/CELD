@@ -22,6 +22,9 @@ public static class UserSeeder
         var studentPassword = configuration["Seed:StudentPassword"];
         var studentNumber = configuration["Seed:StudentNumber"];
 
+        var student2Password = configuration["Seed:Student2Password"];
+        var student2Number = configuration["Seed:Student2Number"];
+
         if (string.IsNullOrWhiteSpace(adminPassword) ||
             string.IsNullOrWhiteSpace(studentPassword) ||
             string.IsNullOrWhiteSpace(studentNumber))
@@ -35,6 +38,34 @@ public static class UserSeeder
         {
             throw new InvalidOperationException(
                 "Student number does not exist.");
+        }
+
+        var hasStudent2Password =
+            !string.IsNullOrWhiteSpace(student2Password);
+
+        var hasStudent2Number =
+            !string.IsNullOrWhiteSpace(student2Number);
+
+        if (hasStudent2Password != hasStudent2Number)
+        {
+            throw new InvalidOperationException(
+                "Incomplete second student configuration.");
+        }
+
+        if (hasStudent2Number)
+        {
+            if (student2Number == studentNumber)
+            {
+                throw new InvalidOperationException(
+                    "Students must have different student numbers.");
+            }
+
+            if (!await db.Students.AnyAsync(
+                x => x.StudentNumber == student2Number))
+            {
+                throw new InvalidOperationException(
+                    "Second student number does not exist.");
+            }
         }
 
         if (!await db.Users.AnyAsync(x => x.Username == "admin"))
@@ -64,6 +95,22 @@ public static class UserSeeder
                 passwords.Hash(student, studentPassword);
 
             db.Users.Add(student);
+        }
+
+        if (hasStudent2Number &&
+            !await db.Users.AnyAsync(x => x.Username == "student2"))
+        {
+            var student2 = new User
+            {
+                Username = "student2",
+                Role = UserRole.Student,
+                StudentNumber = student2Number
+            };
+
+            student2.PasswordHash =
+                passwords.Hash(student2, student2Password!);
+
+            db.Users.Add(student2);
         }
 
         await db.SaveChangesAsync();
