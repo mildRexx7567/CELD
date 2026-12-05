@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using CELD.Api.Security;
 using CELD.Application.User;
@@ -79,6 +79,10 @@ builder.Services
 
 builder.Services.AddAuthorization(options =>
 {
+    options.AddPolicy(
+        "StudentOnly",
+        policy => policy.RequireRole("Student"));
+
     options.AddPolicy("StaffOnly", policy =>
         policy.RequireRole("Staff"));
 
@@ -344,16 +348,11 @@ app.MapPost(
         }
 
 
-        var studentNumber = request.StudentNumber;
+        var studentNumber = context.User
+            .FindFirst("StudentNumber")?.Value;
 
-        if (context.User.IsInRole("Student"))
-        {
-            studentNumber = context.User
-                .FindFirst("StudentNumber")?.Value;
-
-            if (string.IsNullOrWhiteSpace(studentNumber))
-                return Results.Forbid();
-        }
+        if (string.IsNullOrWhiteSpace(studentNumber))
+            return Results.Forbid();
 
         if (request.ReservedFromUtc.Kind != DateTimeKind.Utc ||
             request.ReservedUntilUtc.Kind != DateTimeKind.Utc ||
@@ -392,7 +391,7 @@ app.MapPost(
                 Message = ex.Message
             });
         }
-    }).RequireAuthorization("StaffOrStudent");
+    }).RequireAuthorization("StudentOnly");
 
 app.MapGet(
     "/api/lending",
@@ -558,6 +557,22 @@ app.MapDelete(
         }
 
 
+        var studentNumber = context.User
+            .FindFirst("StudentNumber")?.Value;
+
+        if (string.IsNullOrWhiteSpace(studentNumber))
+            return Results.Forbid();
+
+        var reservation = await reservationService.GetAsync(
+            id,
+            cancellationToken);
+
+        if (reservation is null ||
+            reservation.StudentNumber != studentNumber)
+        {
+            return Results.NotFound();
+        }
+
         try
         {
             var removed =
@@ -579,7 +594,7 @@ app.MapDelete(
                 Message = ex.Message
             });
         }
-    }).RequireAuthorization("StaffOnly");
+    }).RequireAuthorization("StudentOnly");
 
     app.MapGet(
     "/api/students/{studentNumber}/reservations",
@@ -702,10 +717,3 @@ app.Run();
 public partial class Program
 {
 }
-
-
-
-
-
-
-

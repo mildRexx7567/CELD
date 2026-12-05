@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Http.Json;
 using System.Net.Http.Headers;
 using System.Text.Json;
@@ -192,7 +192,7 @@ public sealed class ReservationOwnershipTests
         }
         finally
         {
-            var cancel = await admin.DeleteAsync(
+            var cancel = await student.DeleteAsync(
                 $"/api/reservations/{reservationId}");
 
             Assert.Equal(
@@ -200,5 +200,61 @@ public sealed class ReservationOwnershipTests
                 cancel.StatusCode);
         }
     }
-}
 
+    [Fact]
+    public async Task Student_CannotCancelAnotherStudentsReservation()
+    {
+        using var admin = await LoginAsync(
+            "admin",
+            "CELD_TEST_ADMIN_PASSWORD");
+
+        using var student = await LoginAsync(
+            "student1",
+            "CELD_TEST_STUDENT_PASSWORD");
+
+        var response = await admin.GetAsync(
+            "/api/reservations?studentNumber=999000002");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var reservations = await response.Content
+            .ReadFromJsonAsync<JsonElement>();
+
+        Assert.NotEmpty(reservations.EnumerateArray());
+
+        var reservation = reservations.EnumerateArray().First();
+
+        var reservationId =
+            reservation.GetProperty("id").GetGuid();
+
+        var cancel = await student.DeleteAsync(
+            $"/api/reservations/{reservationId}");
+
+        Assert.Equal(HttpStatusCode.NotFound, cancel.StatusCode);
+
+        var persisted = await admin.GetAsync(
+            $"/api/reservations/{reservationId}");
+
+        Assert.Equal(HttpStatusCode.OK, persisted.StatusCode);
+
+        var saved = await persisted.Content
+            .ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal(
+            reservation.GetProperty("status").GetString(),
+            saved.GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task Staff_CannotCancelReservation()
+    {
+        using var admin = await LoginAsync(
+            "admin",
+            "CELD_TEST_ADMIN_PASSWORD");
+
+        var response = await admin.DeleteAsync(
+            $"/api/reservations/{Guid.NewGuid()}");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+}

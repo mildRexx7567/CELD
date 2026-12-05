@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Http.Json;
 using System.Net.Http.Headers;
 using System.Text.Json;
@@ -122,5 +122,77 @@ public sealed class AuthorizationTests
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
-}
 
+    [Fact]
+    public async Task Staff_CannotCreateReservation()
+    {
+        await LoginAsync(
+            "admin",
+            "CELD_TEST_ADMIN_PASSWORD",
+            "Staff");
+
+        var start = DateTime.UtcNow.AddDays(10);
+
+        var response = await _client.PostAsJsonAsync(
+            "/api/reservations",
+            new
+            {
+                equipmentItemId = Guid.Parse(
+                    "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"),
+                studentNumber = "999000001",
+                reservedFromUtc = start,
+                reservedUntilUtc = start.AddHours(2)
+            });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Anonymous_CannotCreateReservation()
+    {
+        var start = DateTime.UtcNow.AddDays(10);
+
+        var response = await _client.PostAsJsonAsync(
+            "/api/reservations",
+            new
+            {
+                equipmentItemId = Guid.Parse(
+                    "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"),
+                studentNumber = "999000001",
+                reservedFromUtc = start,
+                reservedUntilUtc = start.AddHours(2)
+            });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Anonymous_CannotCancelReservation()
+    {
+        var response = await _client.DeleteAsync(
+            $"/api/reservations/{Guid.NewGuid()}");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Student_CannotCheckoutEquipment()
+    {
+        await LoginAsync(
+            "student1",
+            "CELD_TEST_STUDENT_PASSWORD",
+            "Student");
+
+        var response = await _client.PostAsJsonAsync(
+            "/api/lending/checkout",
+            new
+            {
+                reservationId = Guid.NewGuid(),
+                equipmentItemId = Guid.Parse(
+                    "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"),
+                studentNumber = "999000001"
+            });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+}

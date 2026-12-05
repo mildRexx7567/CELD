@@ -16,26 +16,13 @@ type Equipment = {
     name: string;
 };
 
-type Student = {
-    studentNumber: string;
-    firstName: string;
-    lastName: string;
-};
-
 export default function ReservationsPage() {
+    const user = JSON.parse(
+        localStorage.getItem("user") ?? "null"
+    );
 
-    const user =
-        JSON.parse(
-            localStorage.getItem(
-                "user"
-            ) ?? "null"
-        );
-
-    const isStaff =
-        user?.role === "Staff";
-
-    const isStudent =
-        user?.role === "Student";
+    const isStaff = user?.role === "Staff";
+    const isStudent = user?.role === "Student";
 
     const [reservations, setReservations] =
         useState<Reservation[]>([]);
@@ -43,13 +30,7 @@ export default function ReservationsPage() {
     const [equipmentList, setEquipmentList] =
         useState<Equipment[]>([]);
 
-    const [students, setStudents] =
-        useState<Student[]>([]);
-
     const [equipmentItemId, setEquipmentItemId] =
-        useState("");
-
-    const [studentNumber, setStudentNumber] =
         useState("");
 
     const [reservedFromUtc, setReservedFromUtc] =
@@ -58,88 +39,132 @@ export default function ReservationsPage() {
     const [reservedUntilUtc, setReservedUntilUtc] =
         useState("");
 
-    const loadReservations = () => {
-        celdApi
-            .get("/reservations")
-            .then(response =>
-                setReservations(
-                    response.data
-                ));
+    const [loading, setLoading] = useState(true);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState("");
+    const [success, setSuccess] = useState("");
+
+    const loadReservations = async () => {
+        const response = await celdApi.get("/reservations");
+        setReservations(response.data);
     };
 
     useEffect(() => {
-        loadReservations();
+        const load = async () => {
+            try {
+                const [reservationResponse, equipmentResponse] =
+                    await Promise.all([
+                        celdApi.get("/reservations"),
+                        celdApi.get("/equipment")
+                    ]);
 
-        celdApi
-            .get("/equipment")
-            .then(response =>
-                setEquipmentList(
-                    response.data
-                ));
+                setReservations(reservationResponse.data);
+                setEquipmentList(equipmentResponse.data);
+            }
+            catch {
+                setError("Unable to load reservations.");
+            }
+            finally {
+                setLoading(false);
+            }
+        };
 
-        if (isStaff) {
-            celdApi
-                .get("/students")
-                .then(response =>
-                    setStudents(response.data));
-        }
+        void load();
     }, []);
 
     const createReservation = async () => {
-        try {
-            await celdApi.post(
-                "/reservations",
-                {
-                    equipmentItemId,
-                    studentNumber: isStudent ? user.studentNumber : studentNumber,
-                    reservedFromUtc: new Date(reservedFromUtc).toISOString(),
-                    reservedUntilUtc: new Date(reservedUntilUtc).toISOString()
-                });
+        if (!isStudent || busy) return;
 
-            setEquipmentItemId("");
-            setStudentNumber("");
-            setReservedFromUtc("");
-            setReservedUntilUtc("");
+        setError("");
+        setSuccess("");
 
-            loadReservations();
-        }
-        catch {
-            alert(
-                "Unable to create reservation."
-            );
-        }
-    };
-
-    const cancelReservation = async (
-        id: string
-    ) => {
-        if (
-            !window.confirm(
-                "Cancel this reservation?"
-            )
-        ) {
+        if (!equipmentItemId ||
+            !reservedFromUtc ||
+            !reservedUntilUtc) {
+            setError("Complete all required fields.");
             return;
         }
 
+        if (new Date(reservedFromUtc) >=
+            new Date(reservedUntilUtc)) {
+            setError("End date must be after start date.");
+            return;
+        }
+
+        setBusy(true);
+
         try {
-    await celdApi.delete(`/reservations/${id}`);
-    loadReservations();
-}
-catch {
-    alert("Unable to cancel reservation.");
-    loadReservations();
-}
+            await celdApi.post("/reservations", {
+                equipmentItemId,
+                studentNumber: user.studentNumber,
+                reservedFromUtc:
+                    new Date(reservedFromUtc).toISOString(),
+                reservedUntilUtc:
+                    new Date(reservedUntilUtc).toISOString()
+            });
+
+            setEquipmentItemId("");
+            setReservedFromUtc("");
+            setReservedUntilUtc("");
+            setSuccess("Reservation created successfully.");
+        }
+        catch {
+            setError("Unable to create reservation.");
+        }
+        finally {
+            try {
+                await loadReservations();
+            }
+            catch {
+                setError("Unable to refresh reservations.");
+            }
+
+            setBusy(false);
+        }
     };
 
-    const equipmentName = (
-        equipmentId: string
-    ) => {
-        const equipment =
-            equipmentList.find(
-                e =>
-                    e.id ===
-                    equipmentId
-            );
+    const cancelReservation = async (id: string) => {
+        if (!isStudent || busy) return;
+
+        const reservation = reservations.find(r => r.id === id);
+
+        if (!reservation ||
+            reservation.studentNumber !== user.studentNumber ||
+            reservation.status !== "Reserved") {
+            return;
+        }
+
+        if (!window.confirm("Cancel this reservation?")) {
+            return;
+        }
+
+        setBusy(true);
+        setError("");
+        setSuccess("");
+
+        try {
+            await celdApi.delete(`/reservations/${id}`);
+            setSuccess("Reservation cancelled successfully.");
+        }
+        catch {
+            setError("Unable to cancel reservation.");
+        }
+        finally {
+            try {
+                await loadReservations();
+            }
+            catch {
+                setError("Unable to refresh reservations.");
+            }
+
+            setBusy(false);
+        }
+    };
+
+    const equipmentName = (equipmentId: string) => {
+        const equipment = equipmentList.find(
+            e => e.id === equipmentId
+        );
 
         return equipment
             ? `${equipment.assetTag} - ${equipment.name}`
@@ -148,260 +173,196 @@ catch {
 
     return (
         <div className="container mt-4">
-
             <h1>
                 {isStaff
                     ? "Reservation Management"
                     : "My Reservations"}
             </h1>
 
-            <div className="card shadow p-3 mb-4">
+            {error && (
+                <div className="alert alert-danger" role="alert">
+                    {error}
+                </div>
+            )}
 
-                <h3>
-                    Create Reservation
-                </h3>
+            {success && (
+                <div className="alert alert-success" role="status">
+                    {success}
+                </div>
+            )}
 
-                {isStudent && (
+            {isStudent && (
+                <div className="card shadow p-3 mb-4">
+                    <h3>Create Reservation</h3>
+
                     <div className="alert alert-info">
-                        Students may create
-                        reservations but are not
-                        allowed to cancel existing
-                        reservations.
+                        You may create your own reservations
+                        and cancel them before pickup.
                     </div>
-                )}
 
-                <select
-                    className="form-select mb-2"
-                    value={equipmentItemId}
-                    onChange={e =>
-                        setEquipmentItemId(
-                            e.target.value
-                        )
-                    }
-                >
-                    <option value="">
-                        Select Equipment
-                    </option>
+                    <label
+                        htmlFor="equipment"
+                        className="form-label"
+                    >
+                        Equipment
+                    </label>
 
-                    {equipmentList.map(
-                        equipment => (
-                            <option
-                                key={
-                                    equipment.id
-                                }
-                                value={
-                                    equipment.id
-                                }
-                            >
-                                {
-                                    equipment.assetTag
-                                }
-                                {" - "}
-                                {
-                                    equipment.name
-                                }
-                            </option>
-                        )
-                    )}
-                </select>
-
-                {isStaff && (
                     <select
-                    className="form-select mb-2"
-                    value={studentNumber}
-                    onChange={e =>
-                        setStudentNumber(
-                            e.target.value
-                        )
-                    }
-                >
-                    <option value="">
-                        Select Student
-                    </option>
+                        id="equipment"
+                        className="form-select mb-3"
+                        value={equipmentItemId}
+                        onChange={e =>
+                            setEquipmentItemId(e.target.value)
+                        }
+                    >
+                        <option value="">Select Equipment</option>
 
-                    {students.map(
-                        student => (
+                        {equipmentList.map(equipment => (
                             <option
-                                key={
-                                    student.studentNumber
-                                }
-                                value={
-                                    student.studentNumber
-                                }
+                                key={equipment.id}
+                                value={equipment.id}
                             >
-                                {
-                                    student.studentNumber
-                                }
-                                {" - "}
-                                {
-                                    student.firstName
-                                }
-                                {" "}
-                                {
-                                    student.lastName
-                                }
+                                {equipment.assetTag} - {equipment.name}
                             </option>
-                        )
-                    )}
-                </select>
-                )}
+                        ))}
+                    </select>
 
-                {isStudent && (
-                    <div className="mb-2">
-                        <label className="form-label">
-                            Student Number
-                        </label>
-                        <input
-                            className="form-control"
-                            value={user?.studentNumber ?? ""}
-                            readOnly
-                        />
-                    </div>
-                )}
+                    <label
+                        htmlFor="studentNumber"
+                        className="form-label"
+                    >
+                        Student Number
+                    </label>
 
-                <input
-                    type="datetime-local"
-                    className="form-control mb-2"
-                    value={reservedFromUtc}
-                    onChange={e =>
-                        setReservedFromUtc(
-                            e.target.value
-                        )
-                    }
-                />
+                    <input
+                        id="studentNumber"
+                        className="form-control mb-3"
+                        value={user?.studentNumber ?? ""}
+                        readOnly
+                    />
 
-                <input
-                    type="datetime-local"
-                    className="form-control mb-3"
-                    value={reservedUntilUtc}
-                    onChange={e =>
-                        setReservedUntilUtc(
-                            e.target.value
-                        )
-                    }
-                />
+                    <label
+                        htmlFor="reservedFrom"
+                        className="form-label"
+                    >
+                        Reservation Start
+                    </label>
 
-                <button
-                    className="btn btn-success"
-                    onClick={
-                        createReservation
-                    }
-                >
-                    Create Reservation
-                </button>
+                    <input
+                        id="reservedFrom"
+                        type="datetime-local"
+                        className="form-control mb-3"
+                        value={reservedFromUtc}
+                        onChange={e =>
+                            setReservedFromUtc(e.target.value)
+                        }
+                    />
 
-            </div>
+                    <label
+                        htmlFor="reservedUntil"
+                        className="form-label"
+                    >
+                        Reservation End
+                    </label>
+
+                    <input
+                        id="reservedUntil"
+                        type="datetime-local"
+                        className="form-control mb-3"
+                        value={reservedUntilUtc}
+                        onChange={e =>
+                            setReservedUntilUtc(e.target.value)
+                        }
+                    />
+
+                    <button
+                        className="btn btn-success"
+                        onClick={createReservation}
+                        disabled={busy || loading}
+                    >
+                        {busy ? "Processing..." : "Create Reservation"}
+                    </button>
+                </div>
+            )}
 
             <div className="card shadow">
-
                 <div className="card-body">
+                    <h3>Reservation History</h3>
 
-                    <h3>
-                        Reservation History
-                    </h3>
-
-                    <table className="table table-striped table-hover">
-
-                        <thead>
-                            <tr>
-                                <th>
-                                    Student
-                                </th>
-
-                                <th>
-                                    Equipment
-                                </th>
-
-                                <th>
-                                    From
-                                </th>
-
-                                <th>
-                                    Until
-                                </th>
-
-                                <th>Status</th><th>Actions</th>
-                            </tr>
-                        </thead>
-
-                        <tbody>
-
-                            {reservations.map(
-                                r => (
-                                    <tr
-                                        key={r.id}
-                                    >
-                                        <td>
-                                            <span className="badge bg-primary">
-                                                {
-                                                    r.studentNumber
-                                                }
-                                            </span>
-                                        </td>
-
-                                        <td>
-                                            {
-                                                equipmentName(
-                                                    r.equipmentItemId
-                                                )
-                                            }
-                                        </td>
-
-                                        <td>
-                                            {new Date(
-                                                r.reservedFromUtc
-                                            ).toLocaleString()}
-                                        </td>
-
-                                        <td>
-                                            {new Date(
-                                                r.reservedUntilUtc
-                                            ).toLocaleString()}
-                                        </td>
-
-                                        <td>
-    <span className={`badge ${
-        r.status === "Reserved" ? "bg-primary" :
-        r.status === "CheckedOut" ? "bg-warning text-dark" :
-        r.status === "Returned" ? "bg-success" :
-        r.status === "Cancelled" ? "bg-danger" :
-        "bg-secondary"
-    }`}>
-        {r.status}
-    </span>
-</td>
-<td>
-    {isStaff && r.status === "Reserved" && (
-        <button
-                                                    className="btn btn-danger btn-sm"
-                                                    onClick={() =>
-                                                        cancelReservation(
-                                                            r.id
-                                                        )
-                                                    }
-                                                >
-                                                    Cancel
-                                                </button>
-                                            )}
-
-                                        </td>
-
+                    {loading ? (
+                        <p role="status">Loading reservations...</p>
+                    ) : reservations.length === 0 ? (
+                        <p>No reservations to display.</p>
+                    ) : (
+                        <div className="table-responsive">
+                            <table className="table table-striped table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Student</th>
+                                        <th>Equipment</th>
+                                        <th>From</th>
+                                        <th>Until</th>
+                                        <th>Status</th>
+                                        {isStudent && <th>Actions</th>}
                                     </tr>
-                                )
-                            )}
+                                </thead>
 
-                        </tbody>
+                                <tbody>
+                                    {reservations.map(r => (
+                                        <tr key={r.id}>
+                                            <td>{r.studentNumber}</td>
+                                            <td>
+                                                {equipmentName(r.equipmentItemId)}
+                                            </td>
+                                            <td>
+                                                {new Date(r.reservedFromUtc)
+                                                    .toLocaleString()}
+                                            </td>
+                                            <td>
+                                                {new Date(r.reservedUntilUtc)
+                                                    .toLocaleString()}
+                                            </td>
+                                            <td>
+                                                <span className={`badge ${
+                                                    r.status === "Reserved"
+                                                        ? "bg-primary"
+                                                        : r.status === "CheckedOut"
+                                                        ? "bg-warning text-dark"
+                                                        : r.status === "Returned"
+                                                        ? "bg-success"
+                                                        : r.status === "Cancelled"
+                                                        ? "bg-danger"
+                                                        : "bg-secondary"
+                                                }`}>
+                                                    {r.status}
+                                                </span>
+                                            </td>
 
-                    </table>
-
+                                            {isStudent && (
+                                                <td>
+                                                    {r.studentNumber ===
+                                                        user.studentNumber &&
+                                                        r.status === "Reserved" && (
+                                                        <button
+                                                            className="btn btn-danger btn-sm"
+                                                            disabled={busy}
+                                                            onClick={() =>
+                                                                cancelReservation(r.id)
+                                                            }
+                                                        >
+                                                            Cancel
+                                                        </button>
+                                                    )}
+                                                </td>
+                                            )}
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
                 </div>
-
             </div>
-
         </div>
     );
 }
-
-
-
-

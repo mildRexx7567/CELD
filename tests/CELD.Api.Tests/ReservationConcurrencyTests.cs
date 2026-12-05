@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Http.Json;
 using System.Net.Http.Headers;
 using System.Text.Json;
@@ -22,13 +22,13 @@ public sealed class ReservationConcurrencyTests
         var client = _factory.CreateClient();
 
         var password = Environment.GetEnvironmentVariable(
-            "CELD_TEST_ADMIN_PASSWORD");
+            "CELD_TEST_STUDENT_PASSWORD");
 
         Assert.False(string.IsNullOrWhiteSpace(password));
 
         var response = await client.PostAsJsonAsync(
             "/api/auth/login",
-            new { username = "admin", password });
+            new { username = "student1", password });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -71,7 +71,7 @@ public sealed class ReservationConcurrencyTests
         var requestB = new
         {
             equipmentItemId = equipmentId,
-            studentNumber = "999000002",
+            studentNumber = "999000001",
             reservedFromUtc = start,
             reservedUntilUtc = end
         };
@@ -127,4 +127,3 @@ public sealed class ReservationConcurrencyTests
         }
     }
 }
-

@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Http.Json;
 using System.Net.Http.Headers;
 using System.Text.Json;
@@ -17,18 +17,18 @@ public sealed class ReservationLifecycleTests
         _factory = factory;
     }
 
-    private async Task<HttpClient> LoginAsync()
+    private async Task<HttpClient> LoginAsync(bool isStudent = false)
     {
         var client = _factory.CreateClient();
 
         var password = Environment.GetEnvironmentVariable(
-            "CELD_TEST_ADMIN_PASSWORD");
+            isStudent ? "CELD_TEST_STUDENT_PASSWORD" : "CELD_TEST_ADMIN_PASSWORD");
 
         Assert.False(string.IsNullOrWhiteSpace(password));
 
         var response = await client.PostAsJsonAsync(
             "/api/auth/login",
-            new { username = "admin", password });
+            new { username = isStudent ? "student1" : "admin", password });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -55,7 +55,7 @@ public sealed class ReservationLifecycleTests
             new
             {
                 equipmentItemId = equipmentId,
-                studentNumber = "999000002",
+                studentNumber = "999000001",
                 reservedFromUtc = start,
                 reservedUntilUtc = start.AddHours(2)
             });
@@ -130,9 +130,17 @@ public sealed class ReservationLifecycleTests
         var admin = await db.Users
             .SingleAsync(u => u.Username == "admin");
 
+        var student = await db.Users
+            .SingleAsync(u => u.Username == "student1");
+
         Assert.All(events, e =>
         {
-            Assert.Equal(admin.Id, e.ActorUserId);
+            var expectedActorId =
+                e.EventType.ToString() is "Created" or "Cancelled"
+                    ? student.Id
+                    : admin.Id;
+
+            Assert.Equal(expectedActorId, e.ActorUserId);
             Assert.NotEqual(default(DateTime), e.OccurredAtUtc);
         });
     }
@@ -141,6 +149,7 @@ public sealed class ReservationLifecycleTests
     public async Task Reservation_CheckoutAndReturn_PreservesAudit()
     {
         using var client = await LoginAsync();
+        using var student = await LoginAsync(true);
 
         var equipmentId = Guid.Parse(
             "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbe");
@@ -148,7 +157,7 @@ public sealed class ReservationLifecycleTests
         var start = DateTime.UtcNow;
 
         var reservationId = await CreateReservationAsync(
-            client, equipmentId, start);
+            student, equipmentId, start);
 
         await VerifyAvailabilityAsync(equipmentId, false);
 
@@ -156,7 +165,7 @@ public sealed class ReservationLifecycleTests
         {
             reservationId,
             equipmentItemId = equipmentId,
-            studentNumber = "999000002"
+            studentNumber = "999000001"
         };
 
         var checkout = await client.PostAsJsonAsync(
@@ -180,7 +189,7 @@ public sealed class ReservationLifecycleTests
             HttpStatusCode.Conflict,
             duplicateCheckout.StatusCode);
 
-        var invalidCancel = await client.DeleteAsync(
+        var invalidCancel = await student.DeleteAsync(
             $"/api/reservations/{reservationId}");
 
         Assert.Equal(
@@ -213,6 +222,7 @@ public sealed class ReservationLifecycleTests
     public async Task Reservation_Cancel_PreservesAudit()
     {
         using var client = await LoginAsync();
+        using var student = await LoginAsync(true);
 
         var equipmentId = Guid.Parse(
             "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbe");
@@ -220,11 +230,11 @@ public sealed class ReservationLifecycleTests
         var start = DateTime.UtcNow.AddDays(30);
 
         var reservationId = await CreateReservationAsync(
-            client, equipmentId, start);
+            student, equipmentId, start);
 
         await VerifyAvailabilityAsync(equipmentId, false);
 
-        var cancel = await client.DeleteAsync(
+        var cancel = await student.DeleteAsync(
             $"/api/reservations/{reservationId}");
 
         Assert.Equal(
@@ -233,7 +243,7 @@ public sealed class ReservationLifecycleTests
 
         await VerifyAvailabilityAsync(equipmentId, true);
 
-        var duplicateCancel = await client.DeleteAsync(
+        var duplicateCancel = await student.DeleteAsync(
             $"/api/reservations/{reservationId}");
 
         Assert.Equal(
@@ -247,5 +257,3 @@ public sealed class ReservationLifecycleTests
             "Cancelled");
     }
 }
-
-
