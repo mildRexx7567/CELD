@@ -64,6 +64,11 @@ namespace CELD.Infrastructure.Migrations
                     b.Property<Guid>("CategoryId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -82,6 +87,7 @@ namespace CELD.Infrastructure.Migrations
                             Id = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"),
                             AssetTag = "LT-001",
                             CategoryId = new Guid("11111111-1111-1111-1111-111111111111"),
+                            Description = "Laptop for academic work and productivity.",
                             Name = "Dell Latitude 7450"
                         },
                         new
@@ -89,6 +95,7 @@ namespace CELD.Infrastructure.Migrations
                             Id = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaab"),
                             AssetTag = "LT-002",
                             CategoryId = new Guid("11111111-1111-1111-1111-111111111111"),
+                            Description = "Laptop for coursework and research.",
                             Name = "Lenovo ThinkPad T14"
                         },
                         new
@@ -96,6 +103,7 @@ namespace CELD.Infrastructure.Migrations
                             Id = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaac"),
                             AssetTag = "LT-003",
                             CategoryId = new Guid("11111111-1111-1111-1111-111111111111"),
+                            Description = "Laptop for presentations and academic projects.",
                             Name = "HP EliteBook 840"
                         },
                         new
@@ -103,6 +111,7 @@ namespace CELD.Infrastructure.Migrations
                             Id = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaad"),
                             AssetTag = "LT-004",
                             CategoryId = new Guid("11111111-1111-1111-1111-111111111111"),
+                            Description = "Laptop for academic and creative projects.",
                             Name = "MacBook Air M3"
                         },
                         new
@@ -110,6 +119,7 @@ namespace CELD.Infrastructure.Migrations
                             Id = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaae"),
                             AssetTag = "LT-005",
                             CategoryId = new Guid("11111111-1111-1111-1111-111111111111"),
+                            Description = "Laptop for portable academic work.",
                             Name = "Dell XPS 13"
                         },
                         new
@@ -117,6 +127,7 @@ namespace CELD.Infrastructure.Migrations
                             Id = new Guid("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"),
                             AssetTag = "CAM-001",
                             CategoryId = new Guid("22222222-2222-2222-2222-222222222222"),
+                            Description = "Camera for photography and video projects.",
                             Name = "Canon EOS R50"
                         },
                         new
@@ -124,6 +135,7 @@ namespace CELD.Infrastructure.Migrations
                             Id = new Guid("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbba"),
                             AssetTag = "CAM-002",
                             CategoryId = new Guid("22222222-2222-2222-2222-222222222222"),
+                            Description = "Camera for photography and multimedia assignments.",
                             Name = "Sony Alpha A6400"
                         },
                         new
@@ -131,6 +143,7 @@ namespace CELD.Infrastructure.Migrations
                             Id = new Guid("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbc"),
                             AssetTag = "CAM-003",
                             CategoryId = new Guid("22222222-2222-2222-2222-222222222222"),
+                            Description = "Camera for video recording and content creation.",
                             Name = "Nikon Z30"
                         },
                         new
@@ -138,6 +151,7 @@ namespace CELD.Infrastructure.Migrations
                             Id = new Guid("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbd"),
                             AssetTag = "CAM-004",
                             CategoryId = new Guid("22222222-2222-2222-2222-222222222222"),
+                            Description = "Action camera for field recording and multimedia projects.",
                             Name = "GoPro Hero 13"
                         },
                         new
@@ -145,6 +159,7 @@ namespace CELD.Infrastructure.Migrations
                             Id = new Guid("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbe"),
                             AssetTag = "CAM-005",
                             CategoryId = new Guid("22222222-2222-2222-2222-222222222222"),
+                            Description = "Compact camera for video and multimedia projects.",
                             Name = "DJI Pocket 3"
                         });
                 });

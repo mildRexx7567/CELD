@@ -39,8 +39,7 @@ public sealed class EfEquipmentService
         {
             query =
                 query.Where(
-                    x => x.Name.Contains(
-                        filter.Name));
+                    x => x.Name.ToLower().Contains(filter.Name.Trim().ToLower()));
         }
 
         if (filter.CategoryId.HasValue)
@@ -57,7 +56,8 @@ public sealed class EfEquipmentService
                     x.Id,
                     x.AssetTag,
                     x.Name,
-                    x.CategoryId))
+                    x.CategoryId,
+                    x.Description))
             .ToListAsync(cancellationToken);
     }
 
@@ -74,7 +74,8 @@ public sealed class EfEquipmentService
                     x.Id,
                     x.AssetTag,
                     x.Name,
-                    x.CategoryId))
+                    x.CategoryId,
+                    x.Description))
             .FirstOrDefaultAsync(
                 cancellationToken);
     }
@@ -83,22 +84,20 @@ public sealed class EfEquipmentService
         ListAvailabilityAsync(
             CancellationToken cancellationToken = default)
     {
-        var checkedOutEquipment =
-            await _db.LendingTransactions
-                .Where(
-                    x => x.ReturnedUtc == null)
-                .Select(
-                    x => x.EquipmentItemId)
-                .ToListAsync(cancellationToken);
-
         return await _db.EquipmentItems
-            .Select(
-                x => new EquipmentAvailabilityView(
-                    x.Id,
-                    x.AssetTag,
-                    x.Name,
-                    !checkedOutEquipment.Contains(
-                        x.Id)))
+            .AsNoTracking()
+            .Select(x => new EquipmentAvailabilityView(
+                x.Id,
+                x.AssetTag,
+                x.Name,
+                !_db.Reservations.Any(r =>
+                    r.EquipmentItemId == x.Id &&
+                    (r.Status == ReservationStatus.Reserved ||
+                     r.Status == ReservationStatus.CheckedOut))
+                &&
+                !_db.LendingTransactions.Any(l =>
+                    l.EquipmentItemId == x.Id &&
+                    l.ReturnedUtc == null)))
             .ToListAsync(cancellationToken);
     }
 
@@ -194,7 +193,8 @@ public async Task<EquipmentDetail>
         equipment.Id,
         equipment.AssetTag,
         equipment.Name,
-        equipment.CategoryId);
+        equipment.CategoryId,
+        equipment.Description);
 }
 
 public async Task<EquipmentDetail?>
@@ -232,7 +232,8 @@ public async Task<EquipmentDetail?>
         equipment.Id,
         equipment.AssetTag,
         equipment.Name,
-        equipment.CategoryId);
+        equipment.CategoryId,
+        equipment.Description);
 }
 
 public async Task<bool>
@@ -278,3 +279,6 @@ public async Task<bool>
 }
 
 }
+
+
+

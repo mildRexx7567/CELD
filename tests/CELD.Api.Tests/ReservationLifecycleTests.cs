@@ -72,6 +72,30 @@ public sealed class ReservationLifecycleTests
         return body.GetProperty("id").GetGuid();
     }
 
+    private async Task VerifyAvailabilityAsync(
+        Guid equipmentId,
+        bool expectedAvailability)
+    {
+        using var publicClient = _factory.CreateClient();
+
+        var response = await publicClient.GetAsync(
+            "/api/equipment/availability");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var items = await response.Content
+            .ReadFromJsonAsync<JsonElement>();
+
+        var item = Assert.Single(
+            items.EnumerateArray().Where(x =>
+                x.GetProperty("equipmentItemId").GetGuid()
+                    == equipmentId));
+
+        Assert.Equal(
+            expectedAvailability,
+            item.GetProperty("isAvailable").GetBoolean());
+    }
+
     private async Task VerifyAuditAsync(
         Guid reservationId,
         string expectedStatus,
@@ -126,6 +150,8 @@ public sealed class ReservationLifecycleTests
         var reservationId = await CreateReservationAsync(
             client, equipmentId, start);
 
+        await VerifyAvailabilityAsync(equipmentId, false);
+
         var checkoutRequest = new
         {
             reservationId,
@@ -138,6 +164,8 @@ public sealed class ReservationLifecycleTests
             checkoutRequest);
 
         Assert.Equal(HttpStatusCode.OK, checkout.StatusCode);
+
+        await VerifyAvailabilityAsync(equipmentId, false);
 
         var loan = await checkout.Content
             .ReadFromJsonAsync<JsonElement>();
@@ -163,6 +191,8 @@ public sealed class ReservationLifecycleTests
             $"/api/lending/{loanId}/return", null);
 
         Assert.Equal(HttpStatusCode.OK, returned.StatusCode);
+
+        await VerifyAvailabilityAsync(equipmentId, true);
 
         var duplicateReturn = await client.PostAsync(
             $"/api/lending/{loanId}/return", null);
@@ -192,12 +222,16 @@ public sealed class ReservationLifecycleTests
         var reservationId = await CreateReservationAsync(
             client, equipmentId, start);
 
+        await VerifyAvailabilityAsync(equipmentId, false);
+
         var cancel = await client.DeleteAsync(
             $"/api/reservations/{reservationId}");
 
         Assert.Equal(
             HttpStatusCode.NoContent,
             cancel.StatusCode);
+
+        await VerifyAvailabilityAsync(equipmentId, true);
 
         var duplicateCancel = await client.DeleteAsync(
             $"/api/reservations/{reservationId}");
@@ -213,4 +247,5 @@ public sealed class ReservationLifecycleTests
             "Cancelled");
     }
 }
+
 

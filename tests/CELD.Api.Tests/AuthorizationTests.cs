@@ -118,8 +118,9 @@ public sealed class AuthorizationTests
         Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
 
         var response =
-            await _client.GetAsync("/api/equipment");
+            await _client.GetAsync("/api/students");
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 }
+

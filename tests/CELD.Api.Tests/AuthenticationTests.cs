@@ -14,10 +14,10 @@ public sealed class AuthenticationTests
     }
 
     [Fact]
-    public async Task Equipment_WithoutToken_Returns401()
+    public async Task Students_WithoutToken_Returns401()
     {
         var response = await _client.GetAsync(
-            "/api/equipment");
+            "/api/students");
 
         Assert.Equal(
             HttpStatusCode.Unauthorized,
@@ -41,11 +41,11 @@ public sealed class AuthenticationTests
     }
 
     [Fact]
-    public async Task Equipment_WithInvalidToken_Returns401()
+    public async Task Students_WithInvalidToken_Returns401()
     {
         using var request = new HttpRequestMessage(
             HttpMethod.Get,
-            "/api/equipment");
+            "/api/students");
 
         request.Headers.Authorization =
             new System.Net.Http.Headers.AuthenticationHeaderValue(
@@ -70,3 +70,4 @@ public sealed class AuthenticationTests
             response.StatusCode);
     }
 }
+

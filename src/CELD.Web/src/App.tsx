@@ -11,6 +11,8 @@ import StudentsPage from "./pages/StudentsPage";
 import ReservationsPage from "./pages/ReservationsPage";
 import LendingPage from "./pages/LendingPage";
 import LoginPage from "./pages/LoginPage";
+import CatalogPage from "./pages/CatalogPage";
+import EquipmentDetailPage from "./pages/EquipmentDetailPage";
 
 import Navbar from "./components/Navbar";
 
@@ -32,18 +34,23 @@ export default function App() {
     return (
         <BrowserRouter>
 
-            {isAuthenticated && <Navbar />}
+            <Navbar />
 
             <Routes>
 
                 <Route
                     path="/"
-                    element={
-                        <Navigate
-                            to={isAuthenticated ? "/dashboard" : "/login"}
-                            replace
-                        />
-                    }
+                    element={<CatalogPage />}
+                />
+
+                <Route
+                    path="/catalog"
+                    element={<CatalogPage />}
+                />
+
+                <Route
+                    path="/catalog/:id"
+                    element={<EquipmentDetailPage />}
                 />
 
                 <Route
@@ -108,12 +115,7 @@ export default function App() {
 
                 <Route
                     path="*"
-                    element={
-                        <Navigate
-                            to={isAuthenticated ? "/dashboard" : "/login"}
-                            replace
-                        />
-                    }
+                    element={<Navigate to="/" replace />}
                 />
 
             </Routes>
@@ -121,3 +123,6 @@ export default function App() {
         </BrowserRouter>
     );
 }
+
+
+

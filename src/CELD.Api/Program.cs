@@ -170,6 +170,8 @@ app.MapGet(
 app.MapGet(
     "/api/equipment",
     async (
+        string? name,
+        Guid? categoryId,
         IEquipmentService equipmentService,
         CancellationToken cancellationToken) =>
     {
@@ -177,12 +179,12 @@ app.MapGet(
             await equipmentService.ListAsync(
                 new EquipmentSearchFilter(
                     null,
-                    null,
-                    null),
+                    name,
+                    categoryId),
                 cancellationToken);
 
         return Results.Ok(equipment);
-    }).RequireAuthorization("StaffOrStudent");
+    }).AllowAnonymous();
 
 app.MapGet(
     "/api/equipment/{id:guid}",
@@ -202,7 +204,7 @@ app.MapGet(
         }
 
         return Results.Ok(equipment);
-    }).RequireAuthorization("StaffOrStudent");
+    }).AllowAnonymous();
 
 app.MapGet(
     "/api/students",
@@ -517,7 +519,7 @@ app.MapGet(
                     cancellationToken);
 
         return Results.Ok(availability);
-    }).RequireAuthorization("StaffOrStudent");
+    }).AllowAnonymous();
     
 app.MapGet(
     "/api/equipment/availability-range",
@@ -700,6 +702,8 @@ app.Run();
 public partial class Program
 {
 }
+
+
 
 
 

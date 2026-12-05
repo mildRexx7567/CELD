@@ -148,6 +148,10 @@ modelBuilder.Entity<User>(builder =>
                     .IsRequired()
                     .HasMaxLength(200);
 
+                builder.Property(x => x.Description)
+                    .IsRequired()
+                    .HasMaxLength(500);
+
                 builder.HasIndex(
                     x => x.AssetTag)
                     .IsUnique();
@@ -158,61 +162,71 @@ modelBuilder.Entity<User>(builder =>
                         Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"),
                         "LT-001",
                         "Dell Latitude 7450",
-                        Guid.Parse("11111111-1111-1111-1111-111111111111")),
+                        Guid.Parse("11111111-1111-1111-1111-111111111111"),
+                        "Laptop for academic work and productivity."),
 
                     new EquipmentItem(
                         Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaab"),
                         "LT-002",
                         "Lenovo ThinkPad T14",
-                        Guid.Parse("11111111-1111-1111-1111-111111111111")),
+                        Guid.Parse("11111111-1111-1111-1111-111111111111"),
+                        "Laptop for coursework and research."),
 
                     new EquipmentItem(
                         Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaac"),
                         "LT-003",
                         "HP EliteBook 840",
-                        Guid.Parse("11111111-1111-1111-1111-111111111111")),
+                        Guid.Parse("11111111-1111-1111-1111-111111111111"),
+                        "Laptop for presentations and academic projects."),
 
                     new EquipmentItem(
                         Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaad"),
                         "LT-004",
                         "MacBook Air M3",
-                        Guid.Parse("11111111-1111-1111-1111-111111111111")),
+                        Guid.Parse("11111111-1111-1111-1111-111111111111"),
+                        "Laptop for academic and creative projects."),
 
                     new EquipmentItem(
                         Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaae"),
                         "LT-005",
                         "Dell XPS 13",
-                        Guid.Parse("11111111-1111-1111-1111-111111111111")),
+                        Guid.Parse("11111111-1111-1111-1111-111111111111"),
+                        "Laptop for portable academic work."),
 
                     new EquipmentItem(
                         Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"),
                         "CAM-001",
                         "Canon EOS R50",
-                        Guid.Parse("22222222-2222-2222-2222-222222222222")),
+                        Guid.Parse("22222222-2222-2222-2222-222222222222"),
+                        "Camera for photography and video projects."),
 
                     new EquipmentItem(
                         Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbba"),
                         "CAM-002",
                         "Sony Alpha A6400",
-                        Guid.Parse("22222222-2222-2222-2222-222222222222")),
+                        Guid.Parse("22222222-2222-2222-2222-222222222222"),
+                        "Camera for photography and multimedia assignments."),
 
                     new EquipmentItem(
                         Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbc"),
                         "CAM-003",
                         "Nikon Z30",
-                        Guid.Parse("22222222-2222-2222-2222-222222222222")),
+                        Guid.Parse("22222222-2222-2222-2222-222222222222"),
+                        "Camera for video recording and content creation."),
 
                     new EquipmentItem(
                         Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbd"),
                         "CAM-004",
                         "GoPro Hero 13",
-                        Guid.Parse("22222222-2222-2222-2222-222222222222")),
+                        Guid.Parse("22222222-2222-2222-2222-222222222222"),
+                        "Action camera for field recording and multimedia projects."),
 
                     new EquipmentItem(
                         Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbe"),
                         "CAM-005",
                         "DJI Pocket 3",
-                        Guid.Parse("22222222-2222-2222-2222-222222222222")));
+                        Guid.Parse("22222222-2222-2222-2222-222222222222"),
+                        "Compact camera for video and multimedia projects."));
             });
 
         modelBuilder.Entity<Student>(
@@ -272,4 +286,5 @@ modelBuilder.Entity<User>(builder =>
             });
     }
 }
+
 
