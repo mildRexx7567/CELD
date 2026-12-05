@@ -146,6 +146,40 @@ if (app.Environment.IsDevelopment() &&
         app.Configuration);
 }
 
+app.UseExceptionHandler(errorApp =>
+{
+    errorApp.Run(async context =>
+    {
+        context.Response.StatusCode =
+            StatusCodes.Status500InternalServerError;
+
+        context.Response.Headers["Cache-Control"] =
+            "no-store";
+
+        await context.Response.WriteAsJsonAsync(new
+        {
+            Message = "An unexpected server error occurred.",
+            TraceId = context.TraceIdentifier
+        });
+    });
+});
+
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/api"))
+    {
+        context.Response.OnStarting(() =>
+        {
+            context.Response.Headers["Cache-Control"] =
+                "no-store";
+
+            return Task.CompletedTask;
+        });
+    }
+
+    await next(context);
+});
+
 app.UseRouting();
 app.UseCors();
 app.UseRateLimiter();
