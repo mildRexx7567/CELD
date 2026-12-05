@@ -66,7 +66,7 @@ Clone the repository:
 ```powershell
 git clone https://github.com/mildRexx7567/CELD.git
 cd CELD
-git switch integration-tests
+git switch deployment-postgresql
 ```
 
 Restore backend dependencies:
@@ -448,37 +448,126 @@ GitHub Actions completed successfully after the update.
 
 ## Production Deployment
 
-Initial deployment infrastructure:
+The enhanced CELD application was successfully deployed
+and verified on December 5, 2026.
 
-| Component | Platform |
+| Component | Platform | Status |
+|---|---|---|
+| Frontend | Vercel | Ready |
+| Backend | Railway | Active |
+| PostgreSQL Database | Neon | Operational |
+| Continuous Integration | GitHub Actions | Passed |
+
+### Public Endpoints
+
+- Frontend: https://celd.vercel.app
+- Backend: https://celd-production.up.railway.app
+- Health: https://celd-production.up.railway.app/api/status
+
+### Verified Release
+
+Production branch: deployment-postgresql
+
+Release SHA:
+
+4be8c56355d7b2ac9e039337fa0d040e2c0df44c
+
+Release commit:
+
+Add secure one-time production user initialization
+
+The Vercel production deployment displays commit 4be8c56.
+The active Railway deployment displays the matching
+commit message.
+
+### Production Database
+
+Before applying the production migrations, a Neon
+backup branch was created.
+
+All six migrations were successfully applied.
+Existing equipment, student, and lending records
+were preserved.
+
+Production accounts were initialized using a secure
+one-time command with externally supplied credentials.
+
+Passwords are stored as hashes. Production credentials
+must never be committed to the repository.
+
+### Production Verification
+
+| Verification | Result |
 |---|---|
-| Frontend | Vercel |
-| Backend | Railway |
-| PostgreSQL Database | Neon |
+| API health endpoint | Passed |
+| PostgreSQL connectivity | Passed |
+| Administrator authentication | Passed |
+| Student authentication | Passed |
+| Unauthenticated equipment request | 401 Unauthorized |
+| Student access to administrative endpoint | 403 Forbidden |
+| Student access to equipment endpoint | 200 OK |
+| Server-enforced reservation creation ownership | Passed |
+| Reservation creation | Passed |
+| Reserved to CheckedOut transition | Passed |
+| CheckedOut to Returned transition | Passed |
+| Reservation cancellation | Passed |
+| Audit event verification | Passed |
+| Persistence after backend restart | Passed |
 
-Frontend:
+### Production Audit Evidence
 
-https://celd.vercel.app
+The following demonstration events were verified
+in the production PostgreSQL database:
 
-Backend:
+| Equipment | Event | Actor |
+|---|---|---|
+| LT-001 | Created | student1 |
+| LT-001 | CheckedOut | admin |
+| LT-001 | Returned | admin |
+| LT-002 | Created | admin |
+| LT-002 | Cancelled | admin |
 
-https://celd-production.up.railway.app
+Audit records include the reservation identifier,
+actor identifier, UTC timestamp, previous status,
+and resulting status.
 
-Health endpoint:
+Returned and cancelled reservations remain stored
+as historical records.
 
-https://celd-production.up.railway.app/api/status
+The demonstration records remained available after
+the backend service was restarted.
 
-The initial deployment has been verified.
+### Continuous Integration Evidence
 
-The enhanced security, reservation lifecycle, audit trail,
-and testing implementation are currently maintained in
-the integration-tests branch.
+Verified release test results:
 
-Final production deployment and release verification
-remain pending.
+- Total tests: 18
+- Passed: 18
+- Failed: 0
+- Skipped: 0
+- Backend compilation: successful
+- Frontend compilation: successful
+- Frontend dependency audit: zero reported vulnerabilities
 
-The production environment must use its own database
-credentials and securely provisioned user accounts.
+Successful workflow:
+
+https://github.com/mildRexx7567/CELD/actions/runs/47537901713
+
+Test results artifact:
+
+https://github.com/mildRexx7567/CELD/actions/runs/47537901713/artifacts/15939668105
+
+### Hosting Limitations
+
+CELD uses free-tier and trial hosting resources
+for academic demonstration purposes.
+
+Continued availability depends on provider quotas,
+remaining trial credits, and service restrictions.
+
+Production load testing and a formal service-level
+agreement are outside the current verification scope.
+
 
 ## Known Limitations and Future Improvements
 
@@ -494,7 +583,7 @@ stakeholder approval:
 - Database-level enforcement of student quota limits.
 - Production CORS restrictions and login rate limiting.
 - Legacy lending records without reservation associations.
-- Production performance and restart persistence testing.
+- Production performance and extended reliability testing.
 - Exact dependency version pinning for reproducible builds.
 
 Policy changes involving penalties, fees, or new operational
@@ -505,3 +594,4 @@ restrictions require stakeholder approval.
 https://github.com/mildRexx7567/CELD
 
 CELD is an academic software engineering project.
+
