@@ -1,4 +1,6 @@
-namespace CELD.Application.Lending;
+﻿namespace CELD.Application.Lending;
 
 public sealed record ReturnEquipmentCommand(
-    Guid LendingTransactionId);
+    Guid LendingTransactionId,
+    Guid ActorUserId);
+

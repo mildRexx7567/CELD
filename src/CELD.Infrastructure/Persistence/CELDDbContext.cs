@@ -32,10 +32,52 @@ public sealed class CELDDbContext : DbContext
 
     public DbSet<UserSession> UserSessions => Set<UserSession>();
 
+    public DbSet<ReservationEvent> ReservationEvents => Set<ReservationEvent>();
+
     protected override void OnModelCreating(
         ModelBuilder modelBuilder)
     {
-        modelBuilder.Entity<User>(builder =>
+        modelBuilder.Entity<ReservationEvent>(builder =>
+        {
+            builder.ToTable("ReservationEvents");
+
+            builder.HasKey(x => x.Id);
+
+            builder.Property(x => x.EventType)
+                .HasConversion<string>()
+                .HasMaxLength(30)
+                .IsRequired();
+
+            builder.Property(x => x.PreviousStatus)
+                .HasConversion<string>()
+                .HasMaxLength(20);
+
+            builder.Property(x => x.NewStatus)
+                .HasConversion<string>()
+                .HasMaxLength(20)
+                .IsRequired();
+
+            builder.Property(x => x.OccurredAtUtc)
+                .IsRequired();
+
+            builder.HasOne<Reservation>()
+                .WithMany()
+                .HasForeignKey(x => x.ReservationId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            builder.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(x => x.ActorUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            builder.HasIndex(x => new
+            {
+                x.ReservationId,
+                x.OccurredAtUtc
+            });
+        });
+
+modelBuilder.Entity<User>(builder =>
         {
             builder.HasKey(x => x.Id);
 
@@ -230,3 +272,4 @@ public sealed class CELDDbContext : DbContext
             });
     }
 }
+

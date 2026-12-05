@@ -47,6 +47,11 @@ public sealed class EfReservationService : IReservationService
         CreateReservationCommand command,
         CancellationToken cancellationToken = default)
     {
+        if (command.ActorUserId == Guid.Empty)
+        {
+            throw new ArgumentException("Actor user ID is required.");
+        }
+
         if (command.ReservedFromUtc >= command.ReservedUntilUtc)
         {
             throw new ArgumentException(
@@ -90,6 +95,15 @@ public sealed class EfReservationService : IReservationService
 
         _db.Reservations.Add(reservation);
 
+        var auditEvent = new ReservationEvent(
+            reservation.Id,
+            command.ActorUserId,
+            ReservationEventType.Created,
+            null,
+            ReservationStatus.Reserved);
+
+        _db.ReservationEvents.Add(auditEvent);
+
         try
         {
             await _db.SaveChangesAsync(cancellationToken);
@@ -99,6 +113,7 @@ public sealed class EfReservationService : IReservationService
             pg.SqlState == "23P01" &&
             pg.ConstraintName == "EX_Reservations_NoOverlap")
         {
+            _db.Entry(auditEvent).State = EntityState.Detached;
             _db.Entry(reservation).State = EntityState.Detached;
 
             throw new ReservationConflictException(
@@ -118,6 +133,11 @@ public sealed class EfReservationService : IReservationService
         CancelReservationCommand command,
         CancellationToken cancellationToken = default)
     {
+        if (command.ActorUserId == Guid.Empty)
+        {
+            throw new ArgumentException("Actor user ID is required.");
+        }
+
         var reservation = await _db.Reservations
             .FirstOrDefaultAsync(
                 x => x.Id == command.ReservationId,
@@ -128,7 +148,18 @@ public sealed class EfReservationService : IReservationService
             return false;
         }
 
+        var previousStatus = reservation.Status;
+
         reservation.Cancel();
+
+        var auditEvent = new ReservationEvent(
+            reservation.Id,
+            command.ActorUserId,
+            ReservationEventType.Cancelled,
+            previousStatus,
+            reservation.Status);
+
+        _db.ReservationEvents.Add(auditEvent);
 
         try
         {
@@ -175,4 +206,5 @@ public sealed class EfReservationService : IReservationService
             .ToListAsync(cancellationToken);
     }
 }
+
 

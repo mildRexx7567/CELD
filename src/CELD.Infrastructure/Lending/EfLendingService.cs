@@ -31,6 +31,11 @@ public sealed class EfLendingService : ILendingService
         CheckoutEquipmentCommand command,
         CancellationToken cancellationToken = default)
     {
+        if (command.ActorUserId == Guid.Empty)
+        {
+            throw new ArgumentException("Actor user ID is required.");
+        }
+
         if (!command.ReservationId.HasValue ||
             command.ReservationId.Value == Guid.Empty)
         {
@@ -86,7 +91,18 @@ public sealed class EfLendingService : ILendingService
                 "Equipment is already checked out.");
         }
 
+        var previousStatus = reservation.Status;
+
         reservation.Checkout();
+
+        var auditEvent = new ReservationEvent(
+            reservation.Id,
+            command.ActorUserId,
+            ReservationEventType.CheckedOut,
+            previousStatus,
+            reservation.Status);
+
+        _db.ReservationEvents.Add(auditEvent);
 
         var transaction = new LendingTransaction(
             Guid.NewGuid(),
@@ -111,6 +127,11 @@ public sealed class EfLendingService : ILendingService
         ReturnEquipmentCommand command,
         CancellationToken cancellationToken = default)
     {
+        if (command.ActorUserId == Guid.Empty)
+        {
+            throw new ArgumentException("Actor user ID is required.");
+        }
+
         var transaction = await _db.LendingTransactions
             .FirstOrDefaultAsync(
                 x => x.Id == command.LendingTransactionId,
@@ -140,7 +161,18 @@ public sealed class EfLendingService : ILendingService
                     "Associated reservation not found.");
             }
 
+            var previousStatus = reservation.Status;
+
             reservation.Return();
+
+            var auditEvent = new ReservationEvent(
+                reservation.Id,
+                command.ActorUserId,
+                ReservationEventType.Returned,
+                previousStatus,
+                reservation.Status);
+
+            _db.ReservationEvents.Add(auditEvent);
         }
 
         transaction.ReturnItem(DateTime.UtcNow);
@@ -180,4 +212,5 @@ public sealed class EfLendingService : ILendingService
         }
     }
 }
+
 

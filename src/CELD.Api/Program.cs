@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Authentication;
+﻿using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
 using CELD.Api.Security;
 using CELD.Application.User;
 using CELD.Infrastructure.Persistence;
@@ -316,6 +317,15 @@ app.MapPost(
         IReservationService reservationService,
         CancellationToken cancellationToken) =>
     {
+        if (!Guid.TryParse(
+                context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value,
+                out var actorUserId) ||
+            actorUserId == Guid.Empty)
+        {
+            return Results.Forbid();
+        }
+
+
         var studentNumber = request.StudentNumber;
 
         if (context.User.IsInRole("Student"))
@@ -345,7 +355,7 @@ app.MapPost(
                         request.EquipmentItemId,
                         studentNumber,
                         request.ReservedFromUtc,
-                        request.ReservedUntilUtc),
+                        request.ReservedUntilUtc, actorUserId),
                     cancellationToken);
 
             return Results.Ok(
@@ -392,15 +402,25 @@ app.MapPost(
     async (
         CheckoutEquipmentRequest request,
         ILendingService lendingService,
+        HttpContext context,
         CancellationToken cancellationToken) =>
     {
+        if (!Guid.TryParse(
+                context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value,
+                out var actorUserId) ||
+            actorUserId == Guid.Empty)
+        {
+            return Results.Forbid();
+        }
+
+
         try
         {
             var transaction = await lendingService.CheckoutAsync(
                 new CheckoutEquipmentCommand(
                     request.EquipmentItemId,
                     request.StudentNumber,
-                    request.ReservationId),
+                    request.ReservationId, actorUserId),
                 cancellationToken);
 
             return Results.Ok(
@@ -431,12 +451,22 @@ app.MapPost(
     async (
         Guid id,
         ILendingService lendingService,
+        HttpContext context,
         CancellationToken cancellationToken) =>
     {
+        if (!Guid.TryParse(
+                context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value,
+                out var actorUserId) ||
+            actorUserId == Guid.Empty)
+        {
+            return Results.Forbid();
+        }
+
+
         try
         {
             var transaction = await lendingService.ReturnAsync(
-                new ReturnEquipmentCommand(id),
+                new ReturnEquipmentCommand(id, actorUserId),
                 cancellationToken);
 
             if (transaction is null)
@@ -498,13 +528,23 @@ app.MapDelete(
     async (
         Guid id,
         IReservationService reservationService,
+        HttpContext context,
         CancellationToken cancellationToken) =>
     {
+        if (!Guid.TryParse(
+                context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value,
+                out var actorUserId) ||
+            actorUserId == Guid.Empty)
+        {
+            return Results.Forbid();
+        }
+
+
         try
         {
             var removed =
                 await reservationService.CancelAsync(
-                    new CancelReservationCommand(id),
+                    new CancelReservationCommand(id, actorUserId),
                     cancellationToken);
 
             if (!removed)
@@ -644,5 +684,7 @@ app.Run();
 public partial class Program
 {
 }
+
+
 
 

@@ -3,4 +3,6 @@
 public sealed record CheckoutEquipmentCommand(
     Guid EquipmentItemId,
     string StudentNumber,
-    Guid? ReservationId = null);
+    Guid? ReservationId,
+    Guid ActorUserId);
+

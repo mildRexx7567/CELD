@@ -1,4 +1,6 @@
-namespace CELD.Application.Lending;
+﻿namespace CELD.Application.Lending;
 
 public sealed record CancelReservationCommand(
-    Guid ReservationId);
+    Guid ReservationId,
+    Guid ActorUserId);
+
