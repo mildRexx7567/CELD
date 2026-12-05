@@ -72,6 +72,54 @@ public sealed class ReservationLifecycleTests
         return body.GetProperty("id").GetGuid();
     }
 
+    private async Task VerifyReservationConflictAsync(
+        HttpClient student,
+        Guid equipmentId,
+        DateTime start)
+    {
+        var response = await student.PostAsJsonAsync(
+            "/api/reservations",
+            new
+            {
+                equipmentItemId = equipmentId,
+                studentNumber = "999000001",
+                reservedFromUtc = start,
+                reservedUntilUtc = start.AddHours(2)
+            });
+
+        Assert.Equal(
+            HttpStatusCode.Conflict,
+            response.StatusCode);
+    }
+
+    private async Task VerifyRebookingAsync(
+        HttpClient student,
+        Guid equipmentId,
+        DateTime start)
+    {
+        var id = await CreateReservationAsync(
+            student, equipmentId, start);
+
+        try
+        {
+            await VerifyAvailabilityAsync(equipmentId, false);
+        }
+        finally
+        {
+            var cancel = await student.DeleteAsync(
+                $"/api/reservations/{id}");
+
+            Assert.Equal(
+                HttpStatusCode.NoContent,
+                cancel.StatusCode);
+        }
+
+        await VerifyAvailabilityAsync(equipmentId, true);
+
+        await VerifyAuditAsync(
+            id, "Cancelled", "Created", "Cancelled");
+    }
+
     private async Task VerifyAvailabilityAsync(
         Guid equipmentId,
         bool expectedAvailability)
@@ -87,9 +135,9 @@ public sealed class ReservationLifecycleTests
             .ReadFromJsonAsync<JsonElement>();
 
         var item = Assert.Single(
-            items.EnumerateArray().Where(x =>
+            items.EnumerateArray(), x =>
                 x.GetProperty("equipmentItemId").GetGuid()
-                    == equipmentId));
+                    == equipmentId);
 
         Assert.Equal(
             expectedAvailability,
@@ -161,6 +209,8 @@ public sealed class ReservationLifecycleTests
 
         await VerifyAvailabilityAsync(equipmentId, false);
 
+        await VerifyReservationConflictAsync(student, equipmentId, start.AddDays(1));
+
         var checkoutRequest = new
         {
             reservationId,
@@ -175,6 +225,8 @@ public sealed class ReservationLifecycleTests
         Assert.Equal(HttpStatusCode.OK, checkout.StatusCode);
 
         await VerifyAvailabilityAsync(equipmentId, false);
+
+        await VerifyReservationConflictAsync(student, equipmentId, start.AddDays(2));
 
         var loan = await checkout.Content
             .ReadFromJsonAsync<JsonElement>();
@@ -216,6 +268,8 @@ public sealed class ReservationLifecycleTests
             "Created",
             "CheckedOut",
             "Returned");
+
+        await VerifyRebookingAsync(student, equipmentId, start.AddDays(3));
     }
 
     [Fact]
@@ -255,5 +309,7 @@ public sealed class ReservationLifecycleTests
             "Cancelled",
             "Created",
             "Cancelled");
+
+        await VerifyRebookingAsync(student, equipmentId, start.AddDays(3));
     }
 }

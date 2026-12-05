@@ -1,4 +1,4 @@
-﻿using CELD.Application.Equipment;
+using CELD.Application.Equipment;
 using CELD.Application.Lending;
 using CELD.Application.User;
 using Microsoft.EntityFrameworkCore;
@@ -249,6 +249,11 @@ modelBuilder.Entity<User>(builder =>
             builder =>
             {
                 builder.HasKey(x => x.Id);
+
+                builder.HasIndex(x => x.EquipmentItemId)
+                    .HasDatabaseName("UX_Reservations_OneActivePerEquipment")
+                    .IsUnique()
+                    .HasFilter("\"Status\" IN ('Reserved', 'CheckedOut')");
 
                 builder.Property(x => x.Status)
                     .HasConversion<string>()

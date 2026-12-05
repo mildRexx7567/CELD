@@ -1,4 +1,4 @@
-﻿using CELD.Application.Lending;
+using CELD.Application.Lending;
 using CELD.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -72,18 +72,20 @@ public sealed class EfReservationService : IReservationService
         }
 
         var conflict = await _db.Reservations.AnyAsync(
-            x =>
-                (x.Status == ReservationStatus.Reserved ||
-                 x.Status == ReservationStatus.CheckedOut) &&
-                x.EquipmentItemId == command.EquipmentItemId &&
-                command.ReservedFromUtc < x.ReservedUntilUtc &&
-                command.ReservedUntilUtc > x.ReservedFromUtc,
+            x => x.EquipmentItemId == command.EquipmentItemId &&
+                 (x.Status == ReservationStatus.Reserved ||
+                  x.Status == ReservationStatus.CheckedOut),
             cancellationToken);
 
-        if (conflict)
+        var openLoan = await _db.LendingTransactions.AnyAsync(
+            x => x.EquipmentItemId == command.EquipmentItemId &&
+                 x.ReturnedUtc == null,
+            cancellationToken);
+
+        if (conflict || openLoan)
         {
             throw new ReservationConflictException(
-                "Equipment is already reserved for the selected period.");
+                "Equipment is currently unavailable.");
         }
 
         var reservation = new Reservation(
@@ -110,14 +112,16 @@ public sealed class EfReservationService : IReservationService
         }
         catch (DbUpdateException ex) when (
             ex.InnerException is PostgresException pg &&
-            pg.SqlState == "23P01" &&
-            pg.ConstraintName == "EX_Reservations_NoOverlap")
+            ((pg.SqlState == "23P01" &&
+              pg.ConstraintName == "EX_Reservations_NoOverlap") ||
+             (pg.SqlState == "23505" &&
+              pg.ConstraintName == "UX_Reservations_OneActivePerEquipment")))
         {
             _db.Entry(auditEvent).State = EntityState.Detached;
             _db.Entry(reservation).State = EntityState.Detached;
 
             throw new ReservationConflictException(
-                "Equipment is already reserved for the selected period.",
+                "Equipment is currently unavailable.",
                 ex);
         }
 
@@ -206,5 +210,3 @@ public sealed class EfReservationService : IReservationService
             .ToListAsync(cancellationToken);
     }
 }
-
-

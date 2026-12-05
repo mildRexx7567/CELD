@@ -226,6 +226,11 @@ namespace CELD.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("EquipmentItemId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Reservations_OneActivePerEquipment")
+                        .HasFilter("\"Status\" IN ('Reserved', 'CheckedOut')");
+
                     b.ToTable("Reservations", t =>
                         {
                             t.HasCheckConstraint("CK_Reservations_ValidStatus", "\"Status\" IN ('Reserved', 'CheckedOut', 'Returned', 'Cancelled')");

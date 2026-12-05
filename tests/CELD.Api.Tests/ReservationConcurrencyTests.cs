@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using CELD.Application.Lending;
 using CELD.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -45,8 +46,11 @@ public sealed class ReservationConcurrencyTests
         return client;
     }
 
-    [Fact]
-    public async Task ConcurrentReservations_OnlyOneSucceeds()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ConcurrentReservations_OnlyOneSucceeds(
+        bool differentDates)
     {
         using var clientA = await LoginAsync();
         using var clientB = await LoginAsync();
@@ -60,6 +64,12 @@ public sealed class ReservationConcurrencyTests
 
         var end = start.AddHours(2);
 
+        var secondStart = differentDates
+            ? start.AddDays(1)
+            : start;
+
+        var secondEnd = secondStart.AddHours(2);
+
         var requestA = new
         {
             equipmentItemId = equipmentId,
@@ -72,8 +82,8 @@ public sealed class ReservationConcurrencyTests
         {
             equipmentItemId = equipmentId,
             studentNumber = "999000001",
-            reservedFromUtc = start,
-            reservedUntilUtc = end
+            reservedFromUtc = secondStart,
+            reservedUntilUtc = secondEnd
         };
 
         var responses = await Task.WhenAll(
@@ -82,11 +92,11 @@ public sealed class ReservationConcurrencyTests
 
         try
         {
-            Assert.Single(responses.Where(
-                r => r.StatusCode == HttpStatusCode.OK));
+            Assert.Single(responses,
+                r => r.StatusCode == HttpStatusCode.OK);
 
-            Assert.Single(responses.Where(
-                r => r.StatusCode == HttpStatusCode.Conflict));
+            Assert.Single(responses,
+                r => r.StatusCode == HttpStatusCode.Conflict);
 
             var connectionString =
                 TestDatabase.GetConnectionString();
@@ -100,8 +110,8 @@ public sealed class ReservationConcurrencyTests
 
             var count = await db.Reservations.CountAsync(r =>
                 r.EquipmentItemId == equipmentId &&
-                r.ReservedFromUtc == start &&
-                r.ReservedUntilUtc == end);
+                (r.Status == ReservationStatus.Reserved ||
+                 r.Status == ReservationStatus.CheckedOut));
 
             Assert.Equal(1, count);
         }
