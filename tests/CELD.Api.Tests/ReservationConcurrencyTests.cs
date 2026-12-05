@@ -94,12 +94,15 @@ public sealed class ReservationConcurrencyTests
 
         var clients = new[] { clientA, clientB };
 
-        var responses = await Task.WhenAll(
+        var tasks = new[]
+        {
             clientA.PostAsJsonAsync("/api/reservations", requestA),
-            clientB.PostAsJsonAsync("/api/reservations", requestB));
+            clientB.PostAsJsonAsync("/api/reservations", requestB)
+        };
 
         try
         {
+            var responses = await Task.WhenAll(tasks);
             Assert.Single(responses,
                 r => r.StatusCode == HttpStatusCode.OK);
 
@@ -165,11 +168,12 @@ public sealed class ReservationConcurrencyTests
         }
         finally
         {
-            for (var i = 0; i < responses.Length; i++)
+            for (var i = 0; i < tasks.Length; i++)
             {
-                if (responses[i].StatusCode == HttpStatusCode.OK)
+                if (tasks[i].IsCompletedSuccessfully &&
+                    tasks[i].Result.StatusCode == HttpStatusCode.OK)
                 {
-                    var body = JsonSerializer.Deserialize<JsonElement>(await responses[i].Content
+                    var body = JsonSerializer.Deserialize<JsonElement>(await tasks[i].Result.Content
                         .ReadAsStringAsync());
 
                     var id = body.GetProperty("id").GetGuid();

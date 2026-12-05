@@ -129,10 +129,8 @@ public sealed class EfReservationService : IReservationService
         }
         catch (DbUpdateException ex) when (
             ex.InnerException is PostgresException pg &&
-            ((pg.SqlState == "23P01" &&
-              pg.ConstraintName == "EX_Reservations_NoOverlap") ||
-             (pg.SqlState == "23505" &&
-              pg.ConstraintName == "UX_Reservations_OneActivePerEquipment")))
+            pg.SqlState == "23505" &&
+            pg.ConstraintName == "UX_Reservations_OneActivePerEquipment")
         {
             _db.Entry(auditEvent).State = EntityState.Detached;
             _db.Entry(reservation).State = EntityState.Detached;
