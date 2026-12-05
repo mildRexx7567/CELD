@@ -1,8 +1,11 @@
-namespace CELD.Api.Contracts.Lending;
+﻿namespace CELD.Api.Contracts.Lending;
 
 public sealed record LendingTransactionResponse(
     Guid Id,
     Guid EquipmentItemId,
     string StudentNumber,
     DateTime CheckedOutUtc,
-    DateTime? ReturnedUtc);
+    DateTime? ReturnedUtc,
+    Guid? ReservationId = null);
+
+

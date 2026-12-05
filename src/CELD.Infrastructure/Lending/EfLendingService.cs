@@ -23,7 +23,7 @@ public sealed class EfLendingService : ILendingService
                 x.EquipmentItemId,
                 x.StudentNumber,
                 x.CheckedOutUtc,
-                x.ReturnedUtc))
+                x.ReturnedUtc, x.ReservationId))
             .ToListAsync(cancellationToken);
     }
 
@@ -104,7 +104,7 @@ public sealed class EfLendingService : ILendingService
             transaction.EquipmentItemId,
             transaction.StudentNumber,
             transaction.CheckedOutUtc,
-            transaction.ReturnedUtc);
+            transaction.ReturnedUtc, transaction.ReservationId);
     }
 
     public async Task<LendingTransactionView?> ReturnAsync(
@@ -152,7 +152,7 @@ public sealed class EfLendingService : ILendingService
             transaction.EquipmentItemId,
             transaction.StudentNumber,
             transaction.CheckedOutUtc,
-            transaction.ReturnedUtc);
+            transaction.ReturnedUtc, transaction.ReservationId);
     }
 
     private async Task SaveChangesAsync(
@@ -180,3 +180,4 @@ public sealed class EfLendingService : ILendingService
         }
     }
 }
+

@@ -1,8 +1,10 @@
-namespace CELD.Api.Contracts.Reservations;
+﻿namespace CELD.Api.Contracts.Reservations;
 
 public sealed record ReservationResponse(
     Guid Id,
     Guid EquipmentItemId,
     string StudentNumber,
     DateTime ReservedFromUtc,
-    DateTime ReservedUntilUtc);
+    DateTime ReservedUntilUtc,
+    string Status = "Reserved");
+

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { celdApi } from "../api/celdApi";
 
 type LendingTransaction = {
@@ -7,6 +7,16 @@ type LendingTransaction = {
     studentNumber: string;
     checkedOutUtc: string;
     returnedUtc: string | null;
+    reservationId: string | null;
+};
+
+type Reservation = {
+    id: string;
+    equipmentItemId: string;
+    studentNumber: string;
+    reservedFromUtc: string;
+    reservedUntilUtc: string;
+    status: string;
 };
 
 type Equipment = {
@@ -22,35 +32,17 @@ type Student = {
 };
 
 export default function LendingPage() {
+    const user = JSON.parse(
+        localStorage.getItem("user") ?? "null"
+    );
 
-    const user =
-        JSON.parse(
-            localStorage.getItem(
-                "user"
-            ) ?? "null"
-        );
-
-    if (
-        user?.role !== "Staff"
-    ) {
-        return (
-            <div className="container mt-5">
-                <div className="alert alert-danger">
-                    <h4>
-                        Access Denied
-                    </h4>
-
-                    <p>
-                        Students are not authorized
-                        to access Lending Management.
-                    </p>
-                </div>
-            </div>
-        );
-    }
+    const isStaff = user?.role === "Staff";
 
     const [transactions, setTransactions] =
         useState<LendingTransaction[]>([]);
+
+    const [reservations, setReservations] =
+        useState<Reservation[]>([]);
 
     const [equipmentList, setEquipmentList] =
         useState<Equipment[]>([]);
@@ -58,238 +50,233 @@ export default function LendingPage() {
     const [students, setStudents] =
         useState<Student[]>([]);
 
-    const [equipmentItemId, setEquipmentItemId] =
+    const [reservationId, setReservationId] =
         useState("");
 
-    const [studentNumber, setStudentNumber] =
-        useState("");
+    const [busy, setBusy] = useState(false);
 
-    const loadTransactions = () => {
-        celdApi
-            .get("/lending")
-            .then(response =>
-                setTransactions(
-                    response.data
-                ));
+    const loadData = async () => {
+        const [loans, bookings, equipment, people] =
+            await Promise.all([
+                celdApi.get("/lending"),
+                celdApi.get("/reservations"),
+                celdApi.get("/equipment"),
+                celdApi.get("/students")
+            ]);
+
+        setTransactions(loans.data);
+        setReservations(bookings.data);
+        setEquipmentList(equipment.data);
+        setStudents(people.data);
     };
 
     useEffect(() => {
-        loadTransactions();
-
-        celdApi
-            .get("/equipment")
-            .then(response =>
-                setEquipmentList(
-                    response.data
-                ));
-
-        celdApi
-            .get("/students")
-            .then(response =>
-                setStudents(
-                    response.data
-                ));
-    }, []);
-
-    const checkoutEquipment = async () => {
-        try {
-            await celdApi.post(
-                "/lending/checkout",
-                {
-                    equipmentItemId,
-                    studentNumber
-                });
-
-            setEquipmentItemId("");
-            setStudentNumber("");
-
-            loadTransactions();
-        }
-        catch {
-            alert(
-                "Unable to checkout equipment."
+        if (isStaff) {
+            loadData().catch(() =>
+                alert("Unable to load lending data.")
             );
         }
-    };
+    }, [isStaff]);
 
-    const returnEquipment = async (
-        id: string
-    ) => {
-        if (
-            !window.confirm(
-                "Return this equipment?"
-            )
-        ) {
-            return;
-        }
+    const activeReservations = reservations.filter(
+        r => r.status === "Reserved"
+    );
 
-        await celdApi.post(
-            `/lending/${id}/return`
+    const selectedReservation = activeReservations.find(
+        r => r.id === reservationId
+    );
+
+    const equipmentName = (id: string) => {
+        const equipment = equipmentList.find(
+            e => e.id === id
         );
-
-        loadTransactions();
-    };
-
-    const equipmentName = (
-        equipmentId: string
-    ) => {
-        const equipment =
-            equipmentList.find(
-                e =>
-                    e.id ===
-                    equipmentId
-            );
 
         return equipment
             ? `${equipment.assetTag} - ${equipment.name}`
-            : equipmentId;
+            : id;
     };
+
+    const studentName = (number: string) => {
+        const student = students.find(
+            s => s.studentNumber === number
+        );
+
+        return student
+            ? `${number} - ${student.firstName} ${student.lastName}`
+            : number;
+    };
+
+    const checkoutEquipment = async () => {
+        if (!selectedReservation || busy) return;
+
+        setBusy(true);
+
+        try {
+            await celdApi.post("/lending/checkout", {
+                reservationId: selectedReservation.id,
+                equipmentItemId: selectedReservation.equipmentItemId,
+                studentNumber: selectedReservation.studentNumber
+            });
+
+            setReservationId("");
+        }
+        catch {
+            alert("Unable to checkout equipment.");
+        }
+        finally {
+            try {
+                await loadData();
+            }
+            catch {
+                alert("Unable to refresh lending data.");
+            }
+
+            setBusy(false);
+        }
+    };
+
+    const returnEquipment = async (id: string) => {
+        if (busy || !window.confirm("Return this equipment?")) {
+            return;
+        }
+
+        setBusy(true);
+
+        try {
+            await celdApi.post(`/lending/${id}/return`);
+        }
+        catch {
+            alert("Unable to return equipment.");
+        }
+        finally {
+            try {
+                await loadData();
+            }
+            catch {
+                alert("Unable to refresh lending data.");
+            }
+
+            setBusy(false);
+        }
+    };
+
+    if (!isStaff) {
+        return (
+            <div className="container mt-5">
+                <div className="alert alert-danger">
+                    Access Denied
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="container mt-4">
-
-            <h1>
-                Lending Management
-            </h1>
+            <h1>Lending Management</h1>
 
             <div className="card shadow p-3 mb-4">
+                <h3>Checkout Equipment</h3>
 
-                <h3>
-                    Checkout Equipment
-                </h3>
-
-                <select
-                    className="form-select mb-2"
-                    value={equipmentItemId}
-                    onChange={e =>
-                        setEquipmentItemId(
-                            e.target.value
-                        )
-                    }
-                >
-                    <option value="">
-                        Select Equipment
-                    </option>
-
-                    {equipmentList.map(
-                        equipment => (
-                            <option
-                                key={equipment.id}
-                                value={equipment.id}
-                            >
-                                {equipment.assetTag}
-                                {" - "}
-                                {equipment.name}
-                            </option>
-                        )
-                    )}
-                </select>
+                <label className="form-label">
+                    Select Reservation
+                </label>
 
                 <select
                     className="form-select mb-3"
-                    value={studentNumber}
+                    value={reservationId}
+                    disabled={busy}
                     onChange={e =>
-                        setStudentNumber(
-                            e.target.value
-                        )
+                        setReservationId(e.target.value)
                     }
                 >
                     <option value="">
-                        Select Student
+                        Select Active Reservation
                     </option>
 
-                    {students.map(
-                        student => (
-                            <option
-                                key={
-                                    student.studentNumber
-                                }
-                                value={
-                                    student.studentNumber
-                                }
-                            >
-                                {
-                                    student.studentNumber
-                                }
-                                {" - "}
-                                {
-                                    student.firstName
-                                }
-                                {" "}
-                                {
-                                    student.lastName
-                                }
-                            </option>
-                        )
-                    )}
+                    {activeReservations.map(r => (
+                        <option key={r.id} value={r.id}>
+                            {equipmentName(r.equipmentItemId)}
+                            {" | "}
+                            {studentName(r.studentNumber)}
+                            {" | "}
+                            {new Date(r.reservedFromUtc).toLocaleString()}
+                        </option>
+                    ))}
                 </select>
+
+                {activeReservations.length === 0 && (
+                    <div className="alert alert-info">
+                        No active reservations available.
+                    </div>
+                )}
+
+                {selectedReservation && (
+                    <div className="alert alert-info">
+                        <div>
+                            <strong>Equipment: </strong>
+                            {equipmentName(
+                                selectedReservation.equipmentItemId
+                            )}
+                        </div>
+
+                        <div>
+                            <strong>Student: </strong>
+                            {studentName(
+                                selectedReservation.studentNumber
+                            )}
+                        </div>
+
+                        <div>
+                            <strong>From: </strong>
+                            {new Date(
+                                selectedReservation.reservedFromUtc
+                            ).toLocaleString()}
+                        </div>
+
+                        <div>
+                            <strong>Until: </strong>
+                            {new Date(
+                                selectedReservation.reservedUntilUtc
+                            ).toLocaleString()}
+                        </div>
+                    </div>
+                )}
 
                 <button
                     className="btn btn-success"
-                    onClick={
-                        checkoutEquipment
-                    }
+                    disabled={!selectedReservation || busy}
+                    onClick={checkoutEquipment}
                 >
                     Checkout Equipment
                 </button>
-
             </div>
 
             <div className="card shadow">
-
                 <div className="card-body">
+                    <h3>Lending Transactions</h3>
 
-                    <h3>
-                        Lending Transactions
-                    </h3>
+                    <div className="table-responsive">
+                        <table className="table table-striped table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Student</th>
+                                    <th>Equipment</th>
+                                    <th>Checked Out</th>
+                                    <th>Returned</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
 
-                    <table className="table table-striped table-hover">
-
-                        <thead>
-                            <tr>
-                                <th>
-                                    Student
-                                </th>
-
-                                <th>
-                                    Equipment
-                                </th>
-
-                                <th>
-                                    Checked Out
-                                </th>
-
-                                <th>
-                                    Status
-                                </th>
-
-                                <th>
-                                    Actions
-                                </th>
-                            </tr>
-                        </thead>
-
-                        <tbody>
-
-                            {transactions.map(
-                                t => (
-                                    <tr
-                                        key={t.id}
-                                    >
+                            <tbody>
+                                {transactions.map(t => (
+                                    <tr key={t.id}>
                                         <td>
-                                            <span className="badge bg-primary">
-                                                {
-                                                    t.studentNumber
-                                                }
-                                            </span>
+                                            {studentName(t.studentNumber)}
                                         </td>
 
                                         <td>
-                                            {
-                                                equipmentName(
-                                                    t.equipmentItemId
-                                                )
-                                            }
+                                            {equipmentName(t.equipmentItemId)}
                                         </td>
 
                                         <td>
@@ -300,45 +287,44 @@ export default function LendingPage() {
 
                                         <td>
                                             {t.returnedUtc
-                                                ? (
-                                                    <span className="badge bg-success">
-                                                        Returned
-                                                    </span>
-                                                )
-                                                : (
-                                                    <span className="badge bg-warning text-dark">
-                                                        Active
-                                                    </span>
-                                                )}
+                                                ? new Date(
+                                                    t.returnedUtc
+                                                ).toLocaleString()
+                                                : "-"}
+                                        </td>
+
+                                        <td>
+                                            {t.returnedUtc ? (
+                                                <span className="badge bg-success">
+                                                    Returned
+                                                </span>
+                                            ) : (
+                                                <span className="badge bg-warning text-dark">
+                                                    CheckedOut
+                                                </span>
+                                            )}
                                         </td>
 
                                         <td>
                                             {!t.returnedUtc && (
                                                 <button
                                                     className="btn btn-warning btn-sm"
+                                                    disabled={busy}
                                                     onClick={() =>
-                                                        returnEquipment(
-                                                            t.id
-                                                        )
+                                                        returnEquipment(t.id)
                                                     }
                                                 >
                                                     Return
                                                 </button>
                                             )}
                                         </td>
-
                                     </tr>
-                                )
-                            )}
-
-                        </tbody>
-
-                    </table>
-
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
-
             </div>
-
         </div>
     );
 }

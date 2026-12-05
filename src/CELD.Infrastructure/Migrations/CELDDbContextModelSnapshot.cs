@@ -161,7 +161,11 @@ namespace CELD.Infrastructure.Migrations
                     b.Property<Guid>("EquipmentItemId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("ReservationId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime?>("ReturnedUtc")
+                        .IsConcurrencyToken()
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("StudentNumber")
@@ -169,6 +173,13 @@ namespace CELD.Infrastructure.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("EquipmentItemId")
+                        .IsUnique()
+                        .HasFilter("\"ReturnedUtc\" IS NULL");
+
+                    b.HasIndex("ReservationId")
+                        .IsUnique();
 
                     b.ToTable("LendingTransactions");
                 });
@@ -188,13 +199,22 @@ namespace CELD.Infrastructure.Migrations
                     b.Property<DateTime>("ReservedUntilUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Status")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<string>("StudentNumber")
                         .IsRequired()
                         .HasColumnType("text");
 
                     b.HasKey("Id");
 
-                    b.ToTable("Reservations");
+                    b.ToTable("Reservations", t =>
+                        {
+                            t.HasCheckConstraint("CK_Reservations_ValidStatus", "\"Status\" IN ('Reserved', 'CheckedOut', 'Returned', 'Cancelled')");
+                        });
                 });
 
             modelBuilder.Entity("CELD.Application.Lending.Student", b =>
@@ -285,6 +305,14 @@ namespace CELD.Infrastructure.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("UserSessions");
+                });
+
+            modelBuilder.Entity("CELD.Application.Lending.LendingTransaction", b =>
+                {
+                    b.HasOne("CELD.Application.Lending.Reservation", null)
+                        .WithMany()
+                        .HasForeignKey("ReservationId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("CELD.Application.User.UserSession", b =>

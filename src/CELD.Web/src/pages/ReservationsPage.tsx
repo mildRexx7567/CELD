@@ -7,6 +7,7 @@ type Reservation = {
     studentNumber: string;
     reservedFromUtc: string;
     reservedUntilUtc: string;
+    status: string;
 };
 
 type Equipment = {
@@ -120,11 +121,14 @@ export default function ReservationsPage() {
             return;
         }
 
-        await celdApi.delete(
-            `/reservations/${id}`
-        );
-
-        loadReservations();
+        try {
+    await celdApi.delete(`/reservations/${id}`);
+    loadReservations();
+}
+catch {
+    alert("Unable to cancel reservation.");
+    loadReservations();
+}
     };
 
     const equipmentName = (
@@ -316,9 +320,7 @@ export default function ReservationsPage() {
                                     Until
                                 </th>
 
-                                <th>
-                                    Actions
-                                </th>
+                                <th>Status</th><th>Actions</th>
                             </tr>
                         </thead>
 
@@ -358,9 +360,19 @@ export default function ReservationsPage() {
                                         </td>
 
                                         <td>
-
-                                            {isStaff && (
-                                                <button
+    <span className={`badge ${
+        r.status === "Reserved" ? "bg-primary" :
+        r.status === "CheckedOut" ? "bg-warning text-dark" :
+        r.status === "Returned" ? "bg-success" :
+        r.status === "Cancelled" ? "bg-danger" :
+        "bg-secondary"
+    }`}>
+        {r.status}
+    </span>
+</td>
+<td>
+    {isStaff && r.status === "Reserved" && (
+        <button
                                                     className="btn btn-danger btn-sm"
                                                     onClick={() =>
                                                         cancelReservation(
@@ -389,6 +401,7 @@ export default function ReservationsPage() {
         </div>
     );
 }
+
 
 
 

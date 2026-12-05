@@ -266,7 +266,8 @@ app.MapGet(
                     x.EquipmentItemId,
                     x.StudentNumber,
                     x.ReservedFromUtc,
-                    x.ReservedUntilUtc)));
+                    x.ReservedUntilUtc,
+                    x.Status)));
     }).RequireAuthorization("StaffOrStudent");
 
 app.MapGet(
@@ -303,7 +304,8 @@ app.MapGet(
                 reservation.EquipmentItemId,
                 reservation.StudentNumber,
                 reservation.ReservedFromUtc,
-                reservation.ReservedUntilUtc));
+                reservation.ReservedUntilUtc,
+                    reservation.Status));
     }).RequireAuthorization("StaffOrStudent");
 
 app.MapPost(
@@ -352,7 +354,8 @@ app.MapPost(
                     reservation.EquipmentItemId,
                     reservation.StudentNumber,
                     reservation.ReservedFromUtc,
-                    reservation.ReservedUntilUtc));
+                    reservation.ReservedUntilUtc,
+                    reservation.Status));
         }
         catch (ReservationConflictException ex)
         {
@@ -380,7 +383,8 @@ app.MapGet(
                     x.EquipmentItemId,
                     x.StudentNumber,
                     x.CheckedOutUtc,
-                    x.ReturnedUtc)));
+                    x.ReturnedUtc,
+                    x.ReservationId)));
     }).RequireAuthorization("StaffOnly");
 
 app.MapPost(
@@ -405,7 +409,8 @@ app.MapPost(
                     transaction.EquipmentItemId,
                     transaction.StudentNumber,
                     transaction.CheckedOutUtc,
-                    transaction.ReturnedUtc));
+                    transaction.ReturnedUtc,
+                    transaction.ReservationId));
         }
         catch (ArgumentException ex)
         {
@@ -445,7 +450,8 @@ app.MapPost(
                     transaction.EquipmentItemId,
                     transaction.StudentNumber,
                     transaction.CheckedOutUtc,
-                    transaction.ReturnedUtc));
+                    transaction.ReturnedUtc,
+                    transaction.ReservationId));
         }
         catch (ReservationConflictException ex)
         {
@@ -494,18 +500,27 @@ app.MapDelete(
         IReservationService reservationService,
         CancellationToken cancellationToken) =>
     {
-        var removed =
-            await reservationService.CancelAsync(
-                new CancelReservationCommand(
-                    id),
-                cancellationToken);
-
-        if (!removed)
+        try
         {
-            return Results.NotFound();
-        }
+            var removed =
+                await reservationService.CancelAsync(
+                    new CancelReservationCommand(id),
+                    cancellationToken);
 
-        return Results.NoContent();
+            if (!removed)
+            {
+                return Results.NotFound();
+            }
+
+            return Results.NoContent();
+        }
+        catch (ReservationConflictException ex)
+        {
+            return Results.Conflict(new
+            {
+                Message = ex.Message
+            });
+        }
     }).RequireAuthorization("StaffOnly");
 
     app.MapGet(
@@ -629,3 +644,5 @@ app.Run();
 public partial class Program
 {
 }
+
+

@@ -39,7 +39,7 @@ public sealed class EfReservationService : IReservationService
                 x.EquipmentItemId,
                 x.StudentNumber,
                 x.ReservedFromUtc,
-                x.ReservedUntilUtc))
+                x.ReservedUntilUtc, x.Status.ToString()))
             .ToListAsync(cancellationToken);
     }
 
@@ -111,7 +111,7 @@ public sealed class EfReservationService : IReservationService
             reservation.EquipmentItemId,
             reservation.StudentNumber,
             reservation.ReservedFromUtc,
-            reservation.ReservedUntilUtc);
+            reservation.ReservedUntilUtc, reservation.Status.ToString());
     }
 
     public async Task<bool> CancelAsync(
@@ -155,7 +155,7 @@ public sealed class EfReservationService : IReservationService
                 x.EquipmentItemId,
                 x.StudentNumber,
                 x.ReservedFromUtc,
-                x.ReservedUntilUtc))
+                x.ReservedUntilUtc, x.Status.ToString()))
             .FirstOrDefaultAsync(cancellationToken);
     }
 
@@ -171,7 +171,8 @@ public sealed class EfReservationService : IReservationService
                 x.Id,
                 x.EquipmentItemId,
                 x.ReservedFromUtc,
-                x.ReservedUntilUtc))
+                x.ReservedUntilUtc, x.Status.ToString()))
             .ToListAsync(cancellationToken);
     }
 }
+
