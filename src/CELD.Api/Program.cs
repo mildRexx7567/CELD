@@ -1,4 +1,7 @@
 using System.Security.Claims;
+using System.Net.Http.Headers;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
 using CELD.Api.Security;
 using CELD.Application.User;
@@ -20,10 +23,31 @@ builder.Services.AddCors(options =>
     options.AddDefaultPolicy(policy =>
     {
         policy
+            .WithOrigins(
+                "https://celd.vercel.app",
+                "http://localhost:5173")
             .AllowAnyHeader()
-            .AllowAnyMethod()
-            .AllowAnyOrigin();
+            .AllowAnyMethod();
     });
+});
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode =
+        StatusCodes.Status429TooManyRequests;
+
+    options.AddPolicy("login", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey:
+                context.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = builder.Environment.IsEnvironment("Testing") ? 1000 : 5,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
 });
 
 var connectionString =
@@ -122,7 +146,9 @@ if (app.Environment.IsDevelopment() &&
         app.Configuration);
 }
 
+app.UseRouting();
 app.UseCors();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -130,11 +156,22 @@ app.MapPost("/api/auth/logout", async (
     HttpContext context,
     SessionService sessions) =>
 {
-    var header = context.Request.Headers.Authorization.ToString();
+    var authorization =
+        context.Request.Headers.Authorization.ToString();
 
-    var token = header[7..].Trim();
+    if (!AuthenticationHeaderValue.TryParse(
+            authorization,
+            out var header) ||
+        !string.Equals(
+            header.Scheme,
+            "Bearer",
+            StringComparison.OrdinalIgnoreCase) ||
+        string.IsNullOrWhiteSpace(header.Parameter))
+    {
+        return Results.Unauthorized();
+    }
 
-    await sessions.RevokeAsync(token);
+    await sessions.RevokeAsync(header.Parameter);
 
     return Results.NoContent();
 }).RequireAuthorization();
@@ -150,7 +187,8 @@ app.MapPost("/api/auth/login", async (
         return Results.Unauthorized();
 
     return Results.Ok(result);
-}).AllowAnonymous();
+}).RequireRateLimiting("login")
+  .AllowAnonymous();
 
 
 app.MapGet(
