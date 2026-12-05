@@ -94,6 +94,22 @@ builder.Services.AddAuthorization(options =>
 
 var app = builder.Build();
 
+if (args.Contains("--seed-users", StringComparer.Ordinal))
+{
+    if (!app.Configuration.GetValue<bool>("Seed:Enabled"))
+    {
+        throw new InvalidOperationException(
+            "User initialization is disabled.");
+    }
+
+    await UserSeeder.SeedAsync(
+        app.Services,
+        app.Configuration);
+
+    await app.DisposeAsync();
+    return;
+}
+
 if (app.Environment.IsDevelopment() &&
     app.Configuration.GetValue<bool>("Seed:Enabled"))
 {
@@ -684,6 +700,7 @@ app.Run();
 public partial class Program
 {
 }
+
 
 
 
