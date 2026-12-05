@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 using Npgsql;
 
 namespace CELD.Api.Tests;
@@ -12,24 +13,7 @@ public sealed class CeldApiFactory
         IWebHostBuilder builder)
     {
         var connectionString =
-            Environment.GetEnvironmentVariable(
-                "ConnectionStrings__CELD");
-
-        if (string.IsNullOrWhiteSpace(connectionString))
-        {
-            throw new InvalidOperationException(
-                "Test database connection is not configured.");
-        }
-
-        var connection =
-            new NpgsqlConnectionStringBuilder(connectionString);
-
-        if (connection.Host !=
-            "ep-plain-bonus-bdw2489m.c-8.us-east-2.aws.neon.tech")
-        {
-            throw new InvalidOperationException(
-                "Tests must use the development database.");
-        }
+            TestDatabase.GetConnectionString();
 
         builder.UseEnvironment("Testing");
 
@@ -43,5 +27,36 @@ public sealed class CeldApiFactory
                     ["Seed:Enabled"] = "false"
                 });
         });
+    }
+
+    protected override IHost CreateHost(
+        IHostBuilder builder)
+    {
+        var connection = new NpgsqlConnectionStringBuilder(
+            TestDatabase.GetConnectionString());
+
+        var host = base.CreateHost(builder);
+
+        var isLocalTest =
+            (connection.Host == "localhost" ||
+             connection.Host == "127.0.0.1")
+            && connection.Database == "celd_test";
+
+        if (isLocalTest)
+        {
+            try
+            {
+                TestDataSeeder.InitializeAsync(host.Services)
+                    .GetAwaiter()
+                    .GetResult();
+            }
+            catch
+            {
+                host.Dispose();
+                throw;
+            }
+        }
+
+        return host;
     }
 }

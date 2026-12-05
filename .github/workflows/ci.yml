@@ -1,0 +1,75 @@
+﻿name: CELD Continuous Integration
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: celd_test
+          POSTGRES_USER: celd_test
+          POSTGRES_PASSWORD: celd_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U celd_test -d celd_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DatabaseProvider: PostgreSQL
+      ConnectionStrings__CELD: "Host=localhost;Port=5432;Database=celd_test;Username=celd_test;Password=celd_test_password"
+      CELD_TEST_ADMIN_PASSWORD: "CI_Admin_Test_2026!"
+      CELD_TEST_STUDENT_PASSWORD: "CI_Student_Test_2026!"
+      Seed__Enabled: "false"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore backend dependencies
+        run: dotnet restore tests/CELD.Api.Tests/CELD.Api.Tests.csproj
+
+      - name: Build backend
+        run: dotnet build tests/CELD.Api.Tests/CELD.Api.Tests.csproj --configuration Release --no-restore
+
+      - name: Run integration tests
+        run: dotnet test tests/CELD.Api.Tests/CELD.Api.Tests.csproj --configuration Release --no-build --logger "trx;LogFileName=celd-tests.trx" --results-directory TestResults
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: celd-test-results
+          path: TestResults/
+          if-no-files-found: warn
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install frontend dependencies
+        working-directory: src/CELD.Web
+        run: npm ci
+
+      - name: Build frontend
+        working-directory: src/CELD.Web
+        run: npm run build

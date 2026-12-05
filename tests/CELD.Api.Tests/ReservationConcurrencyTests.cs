@@ -89,8 +89,7 @@ public sealed class ReservationConcurrencyTests
                 r => r.StatusCode == HttpStatusCode.Conflict));
 
             var connectionString =
-                Environment.GetEnvironmentVariable(
-                    "ConnectionStrings__CELD");
+                TestDatabase.GetConnectionString();
 
             var options =
                 new DbContextOptionsBuilder<CELDDbContext>()
@@ -128,3 +127,4 @@ public sealed class ReservationConcurrencyTests
         }
     }
 }
+

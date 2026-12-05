@@ -78,8 +78,7 @@ public sealed class ReservationLifecycleTests
         params string[] expectedEvents)
     {
         var connectionString =
-            Environment.GetEnvironmentVariable(
-                "ConnectionStrings__CELD");
+            TestDatabase.GetConnectionString();
 
         var options =
             new DbContextOptionsBuilder<CELDDbContext>()
@@ -214,3 +213,4 @@ public sealed class ReservationLifecycleTests
             "Cancelled");
     }
 }
+

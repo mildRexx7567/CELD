@@ -6,21 +6,27 @@ using Npgsql;
 
 namespace CELD.Api.Tests;
 
-public sealed class ReservationAuditTests
+public sealed class ReservationAuditTests : IClassFixture<CeldApiFactory>
 {
+    private readonly CeldApiFactory _factory;
+
+    public ReservationAuditTests(CeldApiFactory factory)
+    {
+        _factory = factory;
+    }
+
     [Fact]
     public async Task CreateReservation_WhenAuditFails_RollsBackReservation()
     {
+        using var client = _factory.CreateClient();
         var connectionString =
-            Environment.GetEnvironmentVariable("ConnectionStrings__CELD");
+            TestDatabase.GetConnectionString();
 
         Assert.False(string.IsNullOrWhiteSpace(connectionString));
 
-        var connection = new NpgsqlConnectionStringBuilder(connectionString);
+        
 
-        Assert.Equal(
-            "ep-plain-bonus-bdw2489m.c-8.us-east-2.aws.neon.tech",
-            connection.Host);
+        
 
         var options = new DbContextOptionsBuilder<CELDDbContext>()
             .UseNpgsql(connectionString)
@@ -86,3 +92,5 @@ public sealed class ReservationAuditTests
                 x => x.ActorUserId == invalidActorId));
     }
 }
+
+
