@@ -1,3 +1,8 @@
+using CELD.Application.Lending;
+using CELD.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
 using System.Net;
 using System.Net.Http.Json;
 using System.Net.Http.Headers;
@@ -357,6 +362,130 @@ public sealed class ReservationOwnershipTests
         Assert.Equal(
             otherStudentNumber,
             persisted.GetProperty("studentNumber").GetString());
+    }
+
+
+    [Theory]
+    [InlineData(false, 404)]
+    [InlineData(true, 400)]
+    public async Task RejectedReservation_DoesNotPersist(
+        bool invalidPeriod,
+        int expectedStatus)
+    {
+        using var student = await LoginAsync(
+            "student1",
+            "CELD_TEST_STUDENT_PASSWORD");
+
+        var options = new DbContextOptionsBuilder<CELDDbContext>()
+            .UseNpgsql(TestDatabase.GetConnectionString())
+            .Options;
+
+        await using var db = new CELDDbContext(options);
+
+        var reservationsBefore =
+            await db.Reservations.CountAsync();
+
+        var eventsBefore =
+            await db.ReservationEvents.CountAsync();
+
+        var equipmentId = invalidPeriod
+            ? Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbe")
+            : Guid.NewGuid();
+
+        var start = DateTime.UtcNow.AddDays(1);
+
+        var response = await student.PostAsJsonAsync(
+            "/api/reservations",
+            new
+            {
+                equipmentItemId = equipmentId,
+                studentNumber = "999000001",
+                reservedFromUtc = start,
+                reservedUntilUtc = invalidPeriod
+                    ? start.AddHours(-1)
+                    : start.AddHours(2)
+            });
+
+        Assert.Equal(
+            expectedStatus,
+            (int)response.StatusCode);
+
+        Assert.Equal(
+            reservationsBefore,
+            await db.Reservations.CountAsync());
+
+        Assert.Equal(
+            eventsBefore,
+            await db.ReservationEvents.CountAsync());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Database_RejectsInvalidReservationReference(
+        bool missingEquipment)
+    {
+        using var student = await LoginAsync(
+            "student1",
+            "CELD_TEST_STUDENT_PASSWORD");
+
+        var options = new DbContextOptionsBuilder<CELDDbContext>()
+            .UseNpgsql(TestDatabase.GetConnectionString())
+            .Options;
+
+        await using var db = new CELDDbContext(options);
+
+        await using var transaction =
+            await db.Database.BeginTransactionAsync();
+
+        var equipmentId = missingEquipment
+            ? Guid.NewGuid()
+            : await db.EquipmentItems
+                .Where(e => !db.Reservations.Any(r =>
+                    r.EquipmentItemId == e.Id &&
+                    (r.Status == ReservationStatus.Reserved ||
+                     r.Status == ReservationStatus.CheckedOut)))
+                .Select(e => e.Id)
+                .FirstAsync();
+
+        var studentNumber = missingEquipment
+            ? "999000001"
+            : Guid.NewGuid().ToString("N");
+
+        var reservationId = Guid.NewGuid();
+        var start = DateTime.UtcNow.AddDays(1);
+
+        var reservation = new Reservation(
+            reservationId,
+            equipmentId,
+            studentNumber,
+            start,
+            start.AddHours(2));
+
+        db.Reservations.Add(reservation);
+
+        var exception =
+            await Assert.ThrowsAsync<DbUpdateException>(
+                () => db.SaveChangesAsync());
+
+        var postgres =
+            Assert.IsType<PostgresException>(
+                exception.InnerException);
+
+        Assert.Equal("23503", postgres.SqlState);
+
+        Assert.Equal(
+            missingEquipment
+                ? "FK_Reservations_EquipmentItems_EquipmentItemId"
+                : "FK_Reservations_Students_StudentNumber",
+            postgres.ConstraintName);
+
+        await transaction.RollbackAsync();
+
+        db.ChangeTracker.Clear();
+
+        Assert.False(await db.Reservations.AnyAsync(
+            r => r.Id == reservationId));
     }
 
 }

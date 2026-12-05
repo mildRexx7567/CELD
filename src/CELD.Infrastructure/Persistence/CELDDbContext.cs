@@ -79,6 +79,12 @@ public sealed class CELDDbContext : DbContext
 
 modelBuilder.Entity<User>(builder =>
         {
+                builder.HasOne<Student>()
+                    .WithMany()
+                    .HasForeignKey(x => x.StudentNumber)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+
             builder.HasKey(x => x.Id);
 
             builder.Property(x => x.Username)
@@ -138,6 +144,12 @@ modelBuilder.Entity<User>(builder =>
         modelBuilder.Entity<EquipmentItem>(
             builder =>
             {
+                builder.HasOne<EquipmentCategory>()
+                    .WithMany()
+                    .HasForeignKey(x => x.CategoryId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+
                 builder.HasKey(x => x.Id);
 
                 builder.Property(x => x.AssetTag)
@@ -248,6 +260,17 @@ modelBuilder.Entity<User>(builder =>
         modelBuilder.Entity<Reservation>(
             builder =>
             {
+                builder.HasOne<EquipmentItem>()
+                    .WithMany()
+                    .HasForeignKey(x => x.EquipmentItemId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                builder.HasOne<Student>()
+                    .WithMany()
+                    .HasForeignKey(x => x.StudentNumber)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+
                 builder.HasKey(x => x.Id);
 
                 builder.HasIndex(x => x.EquipmentItemId)
@@ -272,6 +295,17 @@ modelBuilder.Entity<User>(builder =>
         modelBuilder.Entity<LendingTransaction>(
             builder =>
             {
+                builder.HasOne<EquipmentItem>()
+                    .WithMany()
+                    .HasForeignKey(x => x.EquipmentItemId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                builder.HasOne<Student>()
+                    .WithMany()
+                    .HasForeignKey(x => x.StudentNumber)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+
                 builder.HasKey(x => x.Id);
 
                 builder.HasOne<Reservation>()

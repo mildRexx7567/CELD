@@ -384,6 +384,20 @@ app.MapPost(
                     reservation.ReservedUntilUtc,
                     reservation.Status));
         }
+            catch (KeyNotFoundException ex)
+        {
+            return Results.NotFound(new
+            {
+                Message = ex.Message
+            });
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.BadRequest(new
+            {
+                Message = ex.Message
+            });
+        }
         catch (ReservationConflictException ex)
         {
             return Results.Conflict(new

@@ -79,6 +79,8 @@ namespace CELD.Infrastructure.Migrations
                     b.HasIndex("AssetTag")
                         .IsUnique();
 
+                    b.HasIndex("CategoryId");
+
                     b.ToTable("EquipmentItems");
 
                     b.HasData(
@@ -196,6 +198,8 @@ namespace CELD.Infrastructure.Migrations
                     b.HasIndex("ReservationId")
                         .IsUnique();
 
+                    b.HasIndex("StudentNumber");
+
                     b.ToTable("LendingTransactions");
                 });
 
@@ -230,6 +234,8 @@ namespace CELD.Infrastructure.Migrations
                         .IsUnique()
                         .HasDatabaseName("UX_Reservations_OneActivePerEquipment")
                         .HasFilter("\"Status\" IN ('Reserved', 'CheckedOut')");
+
+                    b.HasIndex("StudentNumber");
 
                     b.ToTable("Reservations", t =>
                         {
@@ -326,6 +332,8 @@ namespace CELD.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("StudentNumber");
+
                     b.HasIndex("Username")
                         .IsUnique();
 
@@ -365,12 +373,48 @@ namespace CELD.Infrastructure.Migrations
                     b.ToTable("UserSessions");
                 });
 
+            modelBuilder.Entity("CELD.Application.Equipment.EquipmentItem", b =>
+                {
+                    b.HasOne("CELD.Application.Equipment.EquipmentCategory", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("CELD.Application.Lending.LendingTransaction", b =>
                 {
+                    b.HasOne("CELD.Application.Equipment.EquipmentItem", null)
+                        .WithMany()
+                        .HasForeignKey("EquipmentItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("CELD.Application.Lending.Reservation", null)
                         .WithMany()
                         .HasForeignKey("ReservationId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("CELD.Application.Lending.Student", null)
+                        .WithMany()
+                        .HasForeignKey("StudentNumber")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CELD.Application.Lending.Reservation", b =>
+                {
+                    b.HasOne("CELD.Application.Equipment.EquipmentItem", null)
+                        .WithMany()
+                        .HasForeignKey("EquipmentItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CELD.Application.Lending.Student", null)
+                        .WithMany()
+                        .HasForeignKey("StudentNumber")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("CELD.Application.Lending.ReservationEvent", b =>
@@ -386,6 +430,14 @@ namespace CELD.Infrastructure.Migrations
                         .HasForeignKey("ReservationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("CELD.Application.User.User", b =>
+                {
+                    b.HasOne("CELD.Application.Lending.Student", null)
+                        .WithMany()
+                        .HasForeignKey("StudentNumber")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("CELD.Application.User.UserSession", b =>

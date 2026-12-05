@@ -58,6 +58,26 @@ public sealed class EfReservationService : IReservationService
                 "Reservation end must be after reservation start.");
         }
 
+        var equipmentExists = await _db.EquipmentItems.AnyAsync(
+            x => x.Id == command.EquipmentItemId,
+            cancellationToken);
+
+        if (!equipmentExists)
+        {
+            throw new KeyNotFoundException(
+                "Equipment not found.");
+        }
+
+        var studentExists = await _db.Students.AnyAsync(
+            x => x.StudentNumber == command.StudentNumber,
+            cancellationToken);
+
+        if (!studentExists)
+        {
+            throw new KeyNotFoundException(
+                "Student not found.");
+        }
+
         var conflict = await _db.Reservations.AnyAsync(
             x => x.EquipmentItemId == command.EquipmentItemId &&
                  (x.Status == ReservationStatus.Reserved ||
@@ -109,6 +129,20 @@ public sealed class EfReservationService : IReservationService
 
             throw new ReservationConflictException(
                 "Equipment is currently unavailable.",
+                ex);
+        }
+
+        catch (DbUpdateException ex) when (
+            ex.InnerException is PostgresException pg &&
+            pg.SqlState == "23503" &&
+            (pg.ConstraintName == "FK_Reservations_EquipmentItems_EquipmentItemId" ||
+             pg.ConstraintName == "FK_Reservations_Students_StudentNumber"))
+        {
+            _db.Entry(auditEvent).State = EntityState.Detached;
+            _db.Entry(reservation).State = EntityState.Detached;
+
+            throw new KeyNotFoundException(
+                "Equipment or student no longer exists.",
                 ex);
         }
 
