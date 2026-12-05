@@ -263,6 +263,7 @@ app.MapGet(
         HttpContext context,
         Guid? equipmentItemId,
         string? studentNumber,
+        string? status,
         IReservationService reservationService,
         CancellationToken cancellationToken) =>
     {
@@ -275,11 +276,33 @@ app.MapGet(
                 return Results.Forbid();
         }
 
+        ReservationStatus? statusFilter = null;
+
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            if (!Enum.TryParse<ReservationStatus>(
+                    status, true, out var parsedStatus) ||
+                !Enum.IsDefined(parsedStatus) ||
+                !string.Equals(
+                    parsedStatus.ToString(),
+                    status,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                return Results.BadRequest(new
+                {
+                    Message = "Invalid reservation status."
+                });
+            }
+
+            statusFilter = parsedStatus;
+        }
+
         var reservations =
             await reservationService.ListAsync(
                 new ReservationSearchFilter(
                     equipmentItemId,
-                    studentNumber),
+                    studentNumber,
+                    statusFilter),
                 cancellationToken);
 
         return Results.Ok(
@@ -290,7 +313,8 @@ app.MapGet(
                     x.StudentNumber,
                     x.ReservedFromUtc,
                     x.ReservedUntilUtc,
-                    x.Status)));
+                    x.Status,
+                    x.CreatedAtUtc)));
     }).RequireAuthorization("StaffOrStudent");
 
 app.MapGet(
@@ -328,7 +352,8 @@ app.MapGet(
                 reservation.StudentNumber,
                 reservation.ReservedFromUtc,
                 reservation.ReservedUntilUtc,
-                    reservation.Status));
+                    reservation.Status,
+                    reservation.CreatedAtUtc));
     }).RequireAuthorization("StaffOrStudent");
 
 app.MapPost(
@@ -382,7 +407,8 @@ app.MapPost(
                     reservation.StudentNumber,
                     reservation.ReservedFromUtc,
                     reservation.ReservedUntilUtc,
-                    reservation.Status));
+                    reservation.Status,
+                    reservation.CreatedAtUtc));
         }
             catch (KeyNotFoundException ex)
         {
@@ -406,6 +432,42 @@ app.MapPost(
             });
         }
     }).RequireAuthorization("StudentOnly");
+
+app.MapGet(
+    "/api/reservations/{id:guid}/events",
+    async (
+        HttpContext context,
+        Guid id,
+        IReservationService reservationService,
+        CancellationToken cancellationToken) =>
+    {
+        var reservation = await reservationService.GetAsync(
+            id,
+            cancellationToken);
+
+        if (reservation is null)
+        {
+            return Results.NotFound();
+        }
+
+        if (context.User.IsInRole("Student"))
+        {
+            var studentNumber = context.User
+                .FindFirst("StudentNumber")?.Value;
+
+            if (string.IsNullOrWhiteSpace(studentNumber) ||
+                reservation.StudentNumber != studentNumber)
+            {
+                return Results.NotFound();
+            }
+        }
+
+        var events = await reservationService.ListEventsAsync(
+            id,
+            cancellationToken);
+
+        return Results.Ok(events);
+    }).RequireAuthorization("StaffOrStudent");
 
 app.MapGet(
     "/api/lending",

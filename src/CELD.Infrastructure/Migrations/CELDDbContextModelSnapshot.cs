@@ -209,6 +209,9 @@ namespace CELD.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid>("EquipmentItemId")
                         .HasColumnType("uuid");
 

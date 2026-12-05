@@ -1,4 +1,4 @@
-﻿namespace CELD.Application.Lending;
+namespace CELD.Application.Lending;
 
 public sealed class Reservation
 {
@@ -22,6 +22,7 @@ public sealed class Reservation
         Id = id;
         EquipmentItemId = equipmentItemId;
         StudentNumber = studentNumber;
+        CreatedAtUtc = DateTime.UtcNow;
         ReservedFromUtc = reservedFromUtc;
         ReservedUntilUtc = reservedUntilUtc;
         Status = ReservationStatus.Reserved;
@@ -32,6 +33,8 @@ public sealed class Reservation
     public Guid EquipmentItemId { get; private set; }
 
     public string StudentNumber { get; private set; } = string.Empty;
+
+    public DateTime? CreatedAtUtc { get; private set; }
 
     public DateTime ReservedFromUtc { get; private set; }
 

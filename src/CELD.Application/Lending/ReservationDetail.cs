@@ -1,4 +1,4 @@
-﻿namespace CELD.Application.Lending;
+namespace CELD.Application.Lending;
 
 public sealed record ReservationDetail(
     Guid Id,
@@ -6,6 +6,7 @@ public sealed record ReservationDetail(
     string StudentNumber,
     DateTime ReservedFromUtc,
     DateTime ReservedUntilUtc,
-    string Status = "Reserved");
+    string Status = "Reserved",
+    DateTime? CreatedAtUtc = null);
 
 

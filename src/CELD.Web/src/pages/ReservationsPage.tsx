@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { celdApi } from "../api/celdApi";
 
 type Reservation = {
@@ -8,6 +8,18 @@ type Reservation = {
     reservedFromUtc: string;
     reservedUntilUtc: string;
     status: string;
+    createdAtUtc: string | null;
+};
+
+type ReservationEvent = {
+    id: string;
+    reservationId: string;
+    actorUserId: string;
+    actorUsername: string;
+    eventType: string;
+    occurredAtUtc: string;
+    previousStatus: string | null;
+    newStatus: string;
 };
 
 type Equipment = {
@@ -44,33 +56,73 @@ export default function ReservationsPage() {
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
 
+    const [statusFilter, setStatusFilter] = useState("");
+    const [historyId, setHistoryId] = useState("");
+    const [events, setEvents] = useState<ReservationEvent[]>([]);
+    const [historyLoading, setHistoryLoading] = useState(false);
+    const [historyError, setHistoryError] = useState("");
+    const [historyVersion, setHistoryVersion] = useState(0);
+
     const loadReservations = async () => {
-        const response = await celdApi.get("/reservations");
+        const response = await celdApi.get("/reservations", { params: { status: statusFilter || undefined } });
         setReservations(response.data);
     };
 
     useEffect(() => {
+        let active = true;
+        setLoading(true);
+        setError("");
         const load = async () => {
             try {
                 const [reservationResponse, equipmentResponse] =
                     await Promise.all([
-                        celdApi.get("/reservations"),
+                        celdApi.get("/reservations", { params: { status: statusFilter || undefined } }),
                         celdApi.get("/equipment")
                     ]);
 
+                if (!active) return;
                 setReservations(reservationResponse.data);
                 setEquipmentList(equipmentResponse.data);
             }
             catch {
-                setError("Unable to load reservations.");
+                if (active) setError("Unable to load reservations.");
             }
             finally {
-                setLoading(false);
+                if (active) setLoading(false);
             }
         };
 
         void load();
-    }, []);
+        return () => { active = false; };
+    }, [statusFilter]);
+
+    useEffect(() => {
+        if (!historyId) return;
+
+        const controller = new AbortController();
+
+        setHistoryLoading(true);
+        setHistoryError("");
+        setEvents([]);
+
+        celdApi.get(`/reservations/${historyId}/events`, {
+            signal: controller.signal
+        })
+            .then(response => {
+                if (!controller.signal.aborted)
+                    setEvents(response.data);
+            })
+            .catch(() => {
+                if (!controller.signal.aborted)
+                    setHistoryError("Unable to load reservation history.");
+            })
+            .finally(() => {
+                if (!controller.signal.aborted)
+                    setHistoryLoading(false);
+            });
+
+        return () => controller.abort();
+    }, [historyId, historyVersion]);
 
     const createReservation = async () => {
         if (!isStudent || busy) return;
@@ -114,6 +166,7 @@ export default function ReservationsPage() {
         finally {
             try {
                 await loadReservations();
+                setHistoryVersion(v => v + 1);
             }
             catch {
                 setError("Unable to refresh reservations.");
@@ -152,6 +205,7 @@ export default function ReservationsPage() {
         finally {
             try {
                 await loadReservations();
+                setHistoryVersion(v => v + 1);
             }
             catch {
                 setError("Unable to refresh reservations.");
@@ -288,6 +342,27 @@ export default function ReservationsPage() {
             <div className="card shadow">
                 <div className="card-body">
                     <h3>Reservation History</h3>
+                    <label htmlFor="statusFilter" className="form-label">
+                        Filter by status
+                    </label>
+
+                    <select
+                        id="statusFilter"
+                        className="form-select mb-3"
+                        value={statusFilter}
+                        disabled={busy}
+                        onChange={e => {
+                            setHistoryId("");
+                            setStatusFilter(e.target.value);
+                        }}
+                    >
+                        <option value="">All statuses</option>
+                        <option value="Reserved">Reserved</option>
+                        <option value="CheckedOut">Checked Out</option>
+                        <option value="Returned">Returned</option>
+                        <option value="Cancelled">Cancelled</option>
+                    </select>
+
 
                     {loading ? (
                         <p role="status">Loading reservations...</p>
@@ -300,10 +375,11 @@ export default function ReservationsPage() {
                                     <tr>
                                         <th>Student</th>
                                         <th>Equipment</th>
+                                        <th>Created at</th>
                                         <th>From</th>
                                         <th>Until</th>
                                         <th>Status</th>
-                                        {isStudent && <th>Actions</th>}
+                                        <th>History</th>{isStudent && <th>Actions</th>}
                                     </tr>
                                 </thead>
 
@@ -313,6 +389,10 @@ export default function ReservationsPage() {
                                             <td>{r.studentNumber}</td>
                                             <td>
                                                 {equipmentName(r.equipmentItemId)}
+                                            </td>                                            <td>
+                                                {r.createdAtUtc
+                                                    ? new Date(r.createdAtUtc).toLocaleString()
+                                                    : "Unknown (legacy record)"}
                                             </td>
                                             <td>
                                                 {new Date(r.reservedFromUtc)
@@ -336,6 +416,26 @@ export default function ReservationsPage() {
                                                 }`}>
                                                     {r.status}
                                                 </span>
+                                            </td>
+
+                                            <td>
+                                                <button
+                                                    className="btn btn-outline-primary btn-sm"
+                                                    aria-expanded={historyId === r.id}
+                                                    aria-controls="reservationEvents"
+                                                    onClick={() => {
+                                                        setEvents([]);
+                                                        setHistoryError("");
+                                                        setHistoryLoading(true);
+                                                        setHistoryId(
+                                                            historyId === r.id ? "" : r.id
+                                                        );
+                                                    }}
+                                                >
+                                                    {historyId === r.id
+                                                        ? "Hide history"
+                                                        : "View history"}
+                                                </button>
                                             </td>
 
                                             {isStudent && (
@@ -363,6 +463,64 @@ export default function ReservationsPage() {
                     )}
                 </div>
             </div>
+            <section
+                id="reservationEvents"
+                className="card shadow mt-4 mb-4"
+                aria-labelledby="historyHeading"
+                hidden={!historyId}
+            >
+                <div className="card-body">
+                    <h3 id="historyHeading">Reservation Event History</h3>
+
+                    <p>Reservation: {historyId}</p>
+
+                    <button
+                        className="btn btn-outline-secondary btn-sm mb-3"
+                        onClick={() => setHistoryId("")}
+                    >
+                        Close history
+                    </button>
+
+                    {historyLoading ? (
+                        <p role="status">Loading history...</p>
+                    ) : historyError ? (
+                        <div className="alert alert-danger" role="alert">
+                            {historyError}
+                        </div>
+                    ) : events.length === 0 ? (
+                        <p>No recorded events for this reservation.</p>
+                    ) : (
+                        <div className="table-responsive">
+                            <table className="table table-striped">
+                                <thead>
+                                    <tr>
+                                        <th>Event</th>
+                                        <th>Actor</th>
+                                        <th>Date and time</th>
+                                        <th>Previous status</th>
+                                        <th>New status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {events.map(event => (
+                                        <tr key={event.id}>
+                                            <td>{event.eventType}</td>
+                                            <td>{event.actorUsername}</td>
+                                            <td>
+                                                {new Date(event.occurredAtUtc)
+                                                    .toLocaleString()}
+                                            </td>
+                                            <td>{event.previousStatus ?? "-"}</td>
+                                            <td>{event.newStatus}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </div>
+            </section>
+
         </div>
     );
 }

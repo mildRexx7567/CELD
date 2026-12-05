@@ -33,13 +33,22 @@ public sealed class EfReservationService : IReservationService
                 x => x.StudentNumber == filter.StudentNumber);
         }
 
+        if (filter.Status.HasValue)
+        {
+            query = query.Where(
+                x => x.Status == filter.Status.Value);
+        }
+
         return await query
+            .OrderByDescending(x => x.CreatedAtUtc.HasValue)
+            .ThenByDescending(x => x.CreatedAtUtc)
+            .ThenBy(x => x.Id)
             .Select(x => new ReservationListItem(
                 x.Id,
                 x.EquipmentItemId,
                 x.StudentNumber,
                 x.ReservedFromUtc,
-                x.ReservedUntilUtc, x.Status.ToString()))
+                x.ReservedUntilUtc, x.Status.ToString(), x.CreatedAtUtc))
             .ToListAsync(cancellationToken);
     }
 
@@ -109,7 +118,8 @@ public sealed class EfReservationService : IReservationService
             command.ActorUserId,
             ReservationEventType.Created,
             null,
-            ReservationStatus.Reserved);
+            ReservationStatus.Reserved,
+            reservation.CreatedAtUtc);
 
         _db.ReservationEvents.Add(auditEvent);
 
@@ -151,7 +161,7 @@ public sealed class EfReservationService : IReservationService
             reservation.EquipmentItemId,
             reservation.StudentNumber,
             reservation.ReservedFromUtc,
-            reservation.ReservedUntilUtc, reservation.Status.ToString());
+            reservation.ReservedUntilUtc, reservation.Status.ToString(), reservation.CreatedAtUtc);
     }
 
     public async Task<bool> CancelAsync(
@@ -211,7 +221,7 @@ public sealed class EfReservationService : IReservationService
                 x.EquipmentItemId,
                 x.StudentNumber,
                 x.ReservedFromUtc,
-                x.ReservedUntilUtc, x.Status.ToString()))
+                x.ReservedUntilUtc, x.Status.ToString(), x.CreatedAtUtc))
             .FirstOrDefaultAsync(cancellationToken);
     }
 
@@ -222,12 +232,39 @@ public sealed class EfReservationService : IReservationService
     {
         return await _db.Reservations
             .Where(x => x.StudentNumber == studentNumber)
-            .OrderByDescending(x => x.ReservedFromUtc)
+            .OrderByDescending(x => x.CreatedAtUtc.HasValue)
+            .ThenByDescending(x => x.CreatedAtUtc)
+            .ThenBy(x => x.Id)
             .Select(x => new StudentReservationHistoryItem(
                 x.Id,
                 x.EquipmentItemId,
                 x.ReservedFromUtc,
-                x.ReservedUntilUtc, x.Status.ToString()))
+                x.ReservedUntilUtc, x.Status.ToString(), x.CreatedAtUtc))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<ReservationEventView>>
+        ListEventsAsync(
+            Guid reservationId,
+            CancellationToken cancellationToken = default)
+    {
+        return await (
+            from e in _db.ReservationEvents.AsNoTracking()
+            join u in _db.Users.AsNoTracking()
+                on e.ActorUserId equals u.Id
+            where e.ReservationId == reservationId
+            orderby e.OccurredAtUtc, e.Id
+            select new ReservationEventView(
+                e.Id,
+                e.ReservationId,
+                e.ActorUserId,
+                u.Username,
+                e.EventType.ToString(),
+                e.OccurredAtUtc,
+                e.PreviousStatus.HasValue
+                    ? e.PreviousStatus.Value.ToString()
+                    : null,
+                e.NewStatus.ToString()))
             .ToListAsync(cancellationToken);
     }
 }

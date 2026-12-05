@@ -2,4 +2,5 @@ namespace CELD.Application.Lending;
 
 public sealed record ReservationSearchFilter(
     Guid? EquipmentItemId,
-    string? StudentNumber);
+    string? StudentNumber,
+    ReservationStatus? Status = null);

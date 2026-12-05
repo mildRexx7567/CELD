@@ -1,4 +1,4 @@
-﻿namespace CELD.Application.Lending;
+namespace CELD.Application.Lending;
 
 public sealed class ReservationEvent
 {
@@ -25,7 +25,8 @@ public sealed class ReservationEvent
         Guid actorUserId,
         ReservationEventType eventType,
         ReservationStatus? previousStatus,
-        ReservationStatus newStatus)
+        ReservationStatus newStatus,
+        DateTime? occurredAtUtc = null)
     {
         if (reservationId == Guid.Empty)
             throw new ArgumentException("Reservation ID is required.");
@@ -39,6 +40,6 @@ public sealed class ReservationEvent
         EventType = eventType;
         PreviousStatus = previousStatus;
         NewStatus = newStatus;
-        OccurredAtUtc = DateTime.UtcNow;
+        OccurredAtUtc = occurredAtUtc ?? DateTime.UtcNow;
     }
 }

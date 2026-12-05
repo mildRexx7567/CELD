@@ -175,6 +175,15 @@ public sealed class ReservationLifecycleTests
             expectedEvents,
             events.Select(e => e.EventType.ToString()).ToArray());
 
+        Assert.NotNull(reservation.CreatedAtUtc);
+
+        var createdEvent = Assert.Single(
+            events, e => e.EventType.ToString() == "Created");
+
+        Assert.Equal(
+            reservation.CreatedAtUtc.Value,
+            createdEvent.OccurredAtUtc);
+
         var admin = await db.Users
             .SingleAsync(u => u.Username == "admin");
 
@@ -431,4 +440,256 @@ public sealed class ReservationLifecycleTests
         }
     }
 
+
+    [Fact]
+    public async Task Reservation_CreatedAt_MatchesAudit()
+    {
+        using var student = await LoginAsync(true);
+
+        var equipmentId = Guid.Parse(
+            "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbe");
+
+        var before = DateTime.UtcNow.AddSeconds(-5);
+
+        var response = await student.PostAsJsonAsync(
+            "/api/reservations",
+            new
+            {
+                equipmentItemId = equipmentId,
+                studentNumber = "999000001",
+                reservedFromUtc = DateTime.UtcNow.AddDays(1),
+                reservedUntilUtc = DateTime.UtcNow.AddDays(1).AddHours(2)
+            });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var body = await response.Content
+            .ReadFromJsonAsync<JsonElement>();
+
+        var id = body.GetProperty("id").GetGuid();
+
+        try
+        {
+            var createdAt = body.GetProperty("createdAtUtc")
+                .GetDateTime();
+
+            Assert.Equal(DateTimeKind.Utc, createdAt.Kind);
+
+            Assert.InRange(
+                createdAt, before, DateTime.UtcNow.AddSeconds(5));
+
+            var detail = await student.GetAsync(
+                $"/api/reservations/{id}");
+
+            Assert.Equal(HttpStatusCode.OK, detail.StatusCode);
+
+            var detailBody = await detail.Content
+                .ReadFromJsonAsync<JsonElement>();
+
+            var persistedDate = detailBody
+                .GetProperty("createdAtUtc").GetDateTime();
+
+            Assert.InRange(
+                Math.Abs((createdAt - persistedDate).Ticks),
+                0L, 10L);
+
+            var history = await student.GetAsync(
+                $"/api/reservations/{id}/events");
+
+            Assert.Equal(HttpStatusCode.OK, history.StatusCode);
+
+            var events = await history.Content
+                .ReadFromJsonAsync<JsonElement>();
+
+            var created = Assert.Single(events.EnumerateArray());
+
+            Assert.Equal(
+                "Created",
+                created.GetProperty("eventType").GetString());
+
+            Assert.Equal(
+                "student1",
+                created.GetProperty("actorUsername").GetString());
+
+            Assert.Equal(
+                persistedDate,
+                created.GetProperty("occurredAtUtc").GetDateTime());
+        }
+        finally
+        {
+            var cancelled = await student.DeleteAsync(
+                $"/api/reservations/{id}");
+
+            Assert.Equal(
+                HttpStatusCode.NoContent, cancelled.StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task Reservation_StatusFilter_ReturnsMatchingItems()
+    {
+        using var admin = await LoginAsync();
+        using var student = await LoginAsync(true);
+
+        var equipmentId = Guid.Parse(
+            "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbe");
+
+        var id = await CreateReservationAsync(
+            student, equipmentId, DateTime.UtcNow.AddDays(1));
+
+        try
+        {
+            foreach (var client in new[] { admin, student })
+            {
+                var response = await client.GetAsync(
+                    "/api/reservations?status=Reserved");
+
+                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+                var items = await response.Content
+                    .ReadFromJsonAsync<JsonElement>();
+
+                Assert.Contains(items.EnumerateArray(), x =>
+                    x.GetProperty("id").GetGuid() == id);
+
+                Assert.All(items.EnumerateArray(), x =>
+                    Assert.Equal("Reserved",
+                        x.GetProperty("status").GetString()));
+
+                var returned = await client.GetAsync(
+                    "/api/reservations?status=Returned");
+
+                Assert.Equal(HttpStatusCode.OK, returned.StatusCode);
+
+                var returnedItems = await returned.Content
+                    .ReadFromJsonAsync<JsonElement>();
+
+                Assert.DoesNotContain(returnedItems.EnumerateArray(), x =>
+                    x.GetProperty("id").GetGuid() == id);
+
+                Assert.All(returnedItems.EnumerateArray(), x =>
+                    Assert.Equal("Returned",
+                        x.GetProperty("status").GetString()));
+            }
+        }
+        finally
+        {
+            var cancelled = await student.DeleteAsync(
+                $"/api/reservations/{id}");
+
+            Assert.Equal(
+                HttpStatusCode.NoContent, cancelled.StatusCode);
+        }
+
+        var cancelledList = await student.GetAsync(
+            "/api/reservations?status=Cancelled");
+
+        Assert.Equal(HttpStatusCode.OK, cancelledList.StatusCode);
+
+        var cancelledItems = await cancelledList.Content
+            .ReadFromJsonAsync<JsonElement>();
+
+        Assert.Contains(cancelledItems.EnumerateArray(), x =>
+            x.GetProperty("id").GetGuid() == id);
+    }
+
+    [Fact]
+    public async Task Reservation_InvalidStatusFilter_Returns400()
+    {
+        using var admin = await LoginAsync();
+
+        foreach (var status in new[] { "Invalid", "0", "999" })
+        {
+            var response = await admin.GetAsync(
+                $"/api/reservations?status={status}");
+
+            Assert.Equal(
+                HttpStatusCode.BadRequest, response.StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task Reservation_EventHistory_EnforcesOwnership()
+    {
+        using var admin = await LoginAsync();
+        using var student = await LoginAsync(true);
+        using var anonymous = _factory.CreateClient();
+        using var otherStudent = _factory.CreateClient();
+
+        var password = Environment.GetEnvironmentVariable(
+            "CELD_TEST_STUDENT2_PASSWORD");
+
+        Assert.False(string.IsNullOrWhiteSpace(password));
+
+        var login = await otherStudent.PostAsJsonAsync(
+            "/api/auth/login",
+            new { username = "student2", password });
+
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+
+        var loginBody = await login.Content
+            .ReadFromJsonAsync<JsonElement>();
+
+        otherStudent.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue(
+                "Bearer",
+                loginBody.GetProperty("token").GetString());
+
+        var equipmentId = Guid.Parse(
+            "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbe");
+
+        var id = await CreateReservationAsync(
+            student, equipmentId, DateTime.UtcNow.AddDays(1));
+
+        try
+        {
+            var url = $"/api/reservations/{id}/events";
+
+            var ownerResponse = await student.GetAsync(url);
+            var staffResponse = await admin.GetAsync(url);
+            var otherResponse = await otherStudent.GetAsync(url);
+            var anonymousResponse = await anonymous.GetAsync(url);
+
+            Assert.Equal(HttpStatusCode.OK, ownerResponse.StatusCode);
+            Assert.Equal(HttpStatusCode.OK, staffResponse.StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, otherResponse.StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, anonymousResponse.StatusCode);
+
+            var missing = await admin.GetAsync(
+                $"/api/reservations/{Guid.NewGuid()}/events");
+
+            Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+        }
+        finally
+        {
+            var cancelled = await student.DeleteAsync(
+                $"/api/reservations/{id}");
+
+            Assert.Equal(
+                HttpStatusCode.NoContent, cancelled.StatusCode);
+        }
+
+        var history = await student.GetAsync(
+            $"/api/reservations/{id}/events");
+
+        Assert.Equal(HttpStatusCode.OK, history.StatusCode);
+
+        var body = await history.Content
+            .ReadFromJsonAsync<JsonElement>();
+
+        var events = body.EnumerateArray().ToArray();
+
+        Assert.Equal(
+            new[] { "Created", "Cancelled" },
+            events.Select(x =>
+                x.GetProperty("eventType").GetString()).ToArray());
+
+        Assert.True(
+            events[0].GetProperty("occurredAtUtc").GetDateTime() <=
+            events[1].GetProperty("occurredAtUtc").GetDateTime());
+
+        Assert.All(events, x =>
+            Assert.Equal("student1",
+                x.GetProperty("actorUsername").GetString()));
+    }
 }
