@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Http.Json;
 
 namespace CELD.Api.Tests;
@@ -10,7 +10,7 @@ public sealed class AuthenticationTests
 
     public AuthenticationTests(CeldApiFactory factory)
     {
-        _client = factory.CreateClient();
+        _client = TestHttpClient.Create(factory);
     }
 
     [Fact]

@@ -1,4 +1,4 @@
-﻿using CELD.Application.Lending;
+using CELD.Application.Lending;
 using CELD.Infrastructure.Lending;
 using CELD.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -18,7 +18,7 @@ public sealed class ReservationAuditTests : IClassFixture<CeldApiFactory>
     [Fact]
     public async Task CreateReservation_WhenAuditFails_RollsBackReservation()
     {
-        using var client = _factory.CreateClient();
+        using var client = TestHttpClient.Create(_factory);
         var connectionString =
             TestDatabase.GetConnectionString();
 

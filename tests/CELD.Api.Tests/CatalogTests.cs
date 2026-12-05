@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Text.Json;
 using System.Net.Http.Json;
 
@@ -20,7 +20,7 @@ public sealed class CatalogTests
 
     public CatalogTests(CeldApiFactory factory)
     {
-        _client = factory.CreateClient();
+        _client = TestHttpClient.Create(factory);
     }
 
     private async Task<JsonElement> GetJsonAsync(string url)

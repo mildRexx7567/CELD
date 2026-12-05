@@ -1,7 +1,8 @@
-﻿import { celdApi } from "../api/celdApi";
+import { useAuth } from "../context/AuthContext";
 import { useState } from "react";
 
 export default function LoginPage() {
+    const { login } = useAuth();
     const [username, setUsername] =
         useState("");
 
@@ -16,25 +17,7 @@ export default function LoginPage() {
         setLoading(true);
 
         try {
-            const response = await celdApi.post(
-                "/auth/login",
-                { username, password }
-            );
-
-            const user = response.data;
-
-            sessionStorage.setItem("token", user.token);
-
-            localStorage.setItem(
-                "user",
-                JSON.stringify({
-                    username: user.username,
-                    role: user.role,
-                    studentNumber: user.studentNumber
-                })
-            );
-
-            window.location.href = "/dashboard";
+            await login(username, password);
         } catch {
             alert("Login failed. Verify your credentials and connection.");
         } finally {

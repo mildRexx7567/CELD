@@ -15,114 +15,106 @@ import CatalogPage from "./pages/CatalogPage";
 import EquipmentDetailPage from "./pages/EquipmentDetailPage";
 
 import Navbar from "./components/Navbar";
+import ProtectedRoute from "./components/ProtectedRoute";
+import {
+    AuthProvider,
+    useAuth
+} from "./context/AuthContext";
+
+function LoginRoute() {
+    const { loading, isAuthenticated } = useAuth();
+
+    if (loading) {
+        return (
+            <div className="container mt-4" role="status">
+                Verifying session...
+            </div>
+        );
+    }
+
+    return isAuthenticated
+        ? <Navigate to="/dashboard" replace />
+        : <LoginPage />;
+}
 
 export default function App() {
-    const user = JSON.parse(
-        localStorage.getItem("user") ?? "null"
-    );
-
-    const token = sessionStorage.getItem("token");
-
-    const isAuthenticated = Boolean(
-        token && user &&
-        (user.role === "Staff" || user.role === "Student")
-    );
-
-    const isStaff =
-        isAuthenticated && user?.role === "Staff";
-
     return (
         <BrowserRouter>
+            <AuthProvider>
+                <Navbar />
 
-            <Navbar />
+                <Routes>
+                    <Route
+                        path="/"
+                        element={<CatalogPage />}
+                    />
 
-            <Routes>
+                    <Route
+                        path="/catalog"
+                        element={<CatalogPage />}
+                    />
 
-                <Route
-                    path="/"
-                    element={<CatalogPage />}
-                />
+                    <Route
+                        path="/catalog/:id"
+                        element={<EquipmentDetailPage />}
+                    />
 
-                <Route
-                    path="/catalog"
-                    element={<CatalogPage />}
-                />
+                    <Route
+                        path="/login"
+                        element={<LoginRoute />}
+                    />
 
-                <Route
-                    path="/catalog/:id"
-                    element={<EquipmentDetailPage />}
-                />
+                    <Route
+                        path="/dashboard"
+                        element={
+                            <ProtectedRoute>
+                                <DashboardPage />
+                            </ProtectedRoute>
+                        }
+                    />
 
-                <Route
-                    path="/login"
-                    element={
-                        isAuthenticated
-                            ? <Navigate to="/dashboard" replace />
-                            : <LoginPage />
-                    }
-                />
+                    <Route
+                        path="/equipment"
+                        element={
+                            <ProtectedRoute staffOnly>
+                                <EquipmentPage />
+                            </ProtectedRoute>
+                        }
+                    />
 
-                <Route
-                    path="/dashboard"
-                    element={
-                        isAuthenticated
-                            ? <DashboardPage />
-                            : <Navigate to="/login" replace />
-                    }
-                />
+                    <Route
+                        path="/students"
+                        element={
+                            <ProtectedRoute staffOnly>
+                                <StudentsPage />
+                            </ProtectedRoute>
+                        }
+                    />
 
-                <Route
-                    path="/equipment"
-                    element={
-                        !isAuthenticated
-                            ? <Navigate to="/login" replace />
-                            : isStaff
-                                ? <EquipmentPage />
-                                : <Navigate to="/dashboard" replace />
-                    }
-                />
+                    <Route
+                        path="/reservations"
+                        element={
+                            <ProtectedRoute>
+                                <ReservationsPage />
+                            </ProtectedRoute>
+                        }
+                    />
 
-                <Route
-                    path="/students"
-                    element={
-                        !isAuthenticated
-                            ? <Navigate to="/login" replace />
-                            : isStaff
-                                ? <StudentsPage />
-                                : <Navigate to="/dashboard" replace />
-                    }
-                />
+                    <Route
+                        path="/lending"
+                        element={
+                            <ProtectedRoute staffOnly>
+                                <LendingPage />
+                            </ProtectedRoute>
+                        }
+                    />
 
-                <Route
-                    path="/reservations"
-                    element={
-                        isAuthenticated
-                            ? <ReservationsPage />
-                            : <Navigate to="/login" replace />
-                    }
-                />
-
-                <Route
-                    path="/lending"
-                    element={
-                        !isAuthenticated
-                            ? <Navigate to="/login" replace />
-                            : isStaff
-                                ? <LendingPage />
-                                : <Navigate to="/dashboard" replace />
-                    }
-                />
-
-                <Route
-                    path="*"
-                    element={<Navigate to="/" replace />}
-                />
-
-            </Routes>
-
+                    <Route
+                        path="*"
+                        element={<Navigate to="/" replace />}
+                    />
+                </Routes>
+            </AuthProvider>
         </BrowserRouter>
     );
 }
-
-
-

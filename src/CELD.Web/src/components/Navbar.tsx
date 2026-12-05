@@ -1,34 +1,23 @@
-﻿import { celdApi } from "../api/celdApi";
+import { useAuth } from "../context/AuthContext";
 import { Link, useNavigate } from "react-router-dom";
 
 export default function Navbar() {
     const navigate = useNavigate();
 
-    const user = JSON.parse(
-        localStorage.getItem("user") ?? "null"
-    );
-
-    const token = sessionStorage.getItem("token");
-
-    const isAuthenticated = Boolean(
-        token && user &&
-        (user.role === "Staff" || user.role === "Student")
-    );
-
-    const isStaff =
-        isAuthenticated && user?.role === "Staff";
+    const {
+        user,
+        loading,
+        isAuthenticated,
+        isStaff,
+        logout: closeSession
+    } = useAuth();
 
     const logout = async () => {
         try {
-            await celdApi.post("/auth/logout");
-        } catch {
-            alert("Server logout could not be confirmed.");
-        } finally {
-            sessionStorage.removeItem("token");
-            localStorage.removeItem("user");
-
+            await closeSession();
             navigate("/", { replace: true });
-            window.location.reload();
+        } catch {
+            alert("Server logout could not be confirmed. Please try again.");
         }
     };
 
@@ -81,7 +70,7 @@ export default function Navbar() {
 
                 <div className="d-flex align-items-center">
 
-                    {isAuthenticated ? (
+                    {loading ? null : isAuthenticated && user ? (
                         <>
                             <span className="text-light me-3">
                                 {user.username} | {user.role}

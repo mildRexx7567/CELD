@@ -1,4 +1,5 @@
-﻿import { useEffect, useState } from "react";
+import { useAuth } from "../context/AuthContext";
+import { useEffect, useState } from "react";
 import { celdApi } from "../api/celdApi";
 
 type LendingTransaction = {
@@ -32,9 +33,7 @@ type Student = {
 };
 
 export default function LendingPage() {
-    const user = JSON.parse(
-        localStorage.getItem("user") ?? "null"
-    );
+    const { user } = useAuth();
 
     const isStaff = user?.role === "Staff";
 

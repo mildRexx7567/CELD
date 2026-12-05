@@ -1,17 +1,12 @@
 ﻿import axios from "axios";
 
 export const celdApi = axios.create({
-    baseURL: import.meta.env.VITE_API_URL
-        || "http://localhost:5091/api"
+    baseURL: "/api",
+    withCredentials: true
 });
 
 celdApi.interceptors.request.use((config) => {
-    const token = sessionStorage.getItem("token");
-
-    if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
-    }
-
+    config.headers["X-CELD-CSRF"] = "1";
     return config;
 });
 
@@ -20,12 +15,13 @@ celdApi.interceptors.response.use(
     (error) => {
         if (
             error.response?.status === 401 &&
-            !error.config?.url?.includes("/auth/login")
+            !error.config?.url?.includes("/auth/login") &&
+            !error.config?.url?.includes("/auth/me")
         ) {
             sessionStorage.removeItem("token");
             localStorage.removeItem("user");
 
-            window.location.href = "/";
+            window.location.href = "/login";
         }
 
         return Promise.reject(error);

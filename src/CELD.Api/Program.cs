@@ -1,5 +1,5 @@
 using System.Security.Claims;
-using System.Net.Http.Headers;
+
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
@@ -152,43 +152,122 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
+app.Use(async (context, next) =>
+{
+    var method = context.Request.Method;
+
+    var safeMethod =
+        HttpMethods.IsGet(method) ||
+        HttpMethods.IsHead(method) ||
+        HttpMethods.IsOptions(method);
+
+    if (!safeMethod)
+    {
+        var origin =
+            context.Request.Headers["Origin"].ToString();
+
+        var csrf =
+            context.Request.Headers["X-CELD-CSRF"].ToString();
+
+        var allowedOrigin =
+            origin == "https://celd.vercel.app" ||
+            ((app.Environment.IsDevelopment() ||
+              app.Environment.IsEnvironment("Testing")) &&
+             origin == "http://localhost:5173");
+
+        if (!allowedOrigin || csrf != "1")
+        {
+            context.Response.StatusCode =
+                StatusCodes.Status403Forbidden;
+
+            await context.Response.WriteAsJsonAsync(new
+            {
+                Error = "CSRF validation failed."
+            });
+
+            return;
+        }
+    }
+
+    await next(context);
+});
+
+CookieOptions SessionCookieOptions() => new()
+{
+    HttpOnly = true,
+    Secure = !app.Environment.IsDevelopment()
+             && !app.Environment.IsEnvironment("Testing"),
+    SameSite = SameSiteMode.Strict,
+    Path = "/",
+    MaxAge = TimeSpan.FromHours(8),
+    IsEssential = true
+};
+
 app.MapPost("/api/auth/logout", async (
     HttpContext context,
     SessionService sessions) =>
 {
-    var authorization =
-        context.Request.Headers.Authorization.ToString();
+    var token = context.Request.Cookies["celd_session"];
 
-    if (!AuthenticationHeaderValue.TryParse(
-            authorization,
-            out var header) ||
-        !string.Equals(
-            header.Scheme,
-            "Bearer",
-            StringComparison.OrdinalIgnoreCase) ||
-        string.IsNullOrWhiteSpace(header.Parameter))
-    {
+    if (string.IsNullOrWhiteSpace(token))
         return Results.Unauthorized();
-    }
 
-    await sessions.RevokeAsync(header.Parameter);
+    await sessions.RevokeAsync(token);
+
+    context.Response.Cookies.Delete(
+        "celd_session",
+        SessionCookieOptions());
+
+    context.Response.Headers["Cache-Control"] = "no-store";
 
     return Results.NoContent();
 }).RequireAuthorization();
 
-
 app.MapPost("/api/auth/login", async (
+    HttpContext context,
     LoginRequest request,
-    AuthService authService) =>
+    AuthService authService,
+    SessionService sessions) =>
 {
+    context.Response.Headers["Cache-Control"] = "no-store";
+
     var result = await authService.LoginAsync(request);
 
     if (result is null)
         return Results.Unauthorized();
 
-    return Results.Ok(result);
+    var previousToken =
+        context.Request.Cookies["celd_session"];
+
+    if (!string.IsNullOrWhiteSpace(previousToken))
+        await sessions.RevokeAsync(previousToken);
+
+    context.Response.Cookies.Append(
+        "celd_session",
+        result.Token,
+        SessionCookieOptions());
+
+    return Results.Ok(new
+    {
+        result.Username,
+        result.Role,
+        result.StudentNumber
+    });
 }).RequireRateLimiting("login")
   .AllowAnonymous();
+
+app.MapGet("/api/auth/me", (HttpContext context) =>
+{
+    context.Response.Headers["Cache-Control"] = "no-store";
+
+    return Results.Ok(new
+    {
+        Username = context.User.Identity?.Name,
+        Role = context.User.FindFirstValue(ClaimTypes.Role),
+        StudentNumber =
+            context.User.FindFirstValue("StudentNumber")
+    });
+}).RequireAuthorization("StaffOrStudent");
 
 
 app.MapGet(

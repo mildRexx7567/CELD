@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
@@ -23,16 +23,10 @@ public sealed class SessionAuthenticationHandler
     protected override async Task<AuthenticateResult>
         HandleAuthenticateAsync()
     {
-        var header = Request.Headers.Authorization.ToString();
+        var token = Request.Cookies["celd_session"];
 
-        if (!header.StartsWith(
-            "Bearer ",
-            StringComparison.OrdinalIgnoreCase))
-        {
+        if (string.IsNullOrWhiteSpace(token))
             return AuthenticateResult.NoResult();
-        }
-
-        var token = header[7..].Trim();
 
         if (token.Length != 64)
             return AuthenticateResult.Fail("Invalid token");

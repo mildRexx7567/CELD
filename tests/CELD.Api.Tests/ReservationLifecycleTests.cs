@@ -19,7 +19,7 @@ public sealed class ReservationLifecycleTests
 
     private async Task<HttpClient> LoginAsync(bool isStudent = false)
     {
-        var client = _factory.CreateClient();
+        var client = TestHttpClient.Create(_factory);
 
         var password = Environment.GetEnvironmentVariable(
             isStudent ? "CELD_TEST_STUDENT_PASSWORD" : "CELD_TEST_ADMIN_PASSWORD");
@@ -35,12 +35,11 @@ public sealed class ReservationLifecycleTests
         var body = await response.Content
             .ReadFromJsonAsync<JsonElement>();
 
-        var token = body.GetProperty("token").GetString();
+        Assert.False(body.TryGetProperty("token", out _));
 
-        Assert.False(string.IsNullOrWhiteSpace(token));
-
-        client.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue("Bearer", token);
+        Assert.Contains(
+            response.Headers.GetValues("Set-Cookie"),
+            value => value.StartsWith("celd_session="));
 
         return client;
     }
@@ -124,7 +123,7 @@ public sealed class ReservationLifecycleTests
         Guid equipmentId,
         bool expectedAvailability)
     {
-        using var publicClient = _factory.CreateClient();
+        using var publicClient = TestHttpClient.Create(_factory);
 
         var response = await publicClient.GetAsync(
             "/api/equipment/availability");
@@ -327,7 +326,7 @@ public sealed class ReservationLifecycleTests
     {
         using var admin = await LoginAsync();
         using var student = await LoginAsync(true);
-        using var publicClient = _factory.CreateClient();
+        using var publicClient = TestHttpClient.Create(_factory);
 
         var response = await publicClient.GetAsync(
             "/api/equipment/availability");
@@ -613,8 +612,8 @@ public sealed class ReservationLifecycleTests
     {
         using var admin = await LoginAsync();
         using var student = await LoginAsync(true);
-        using var anonymous = _factory.CreateClient();
-        using var otherStudent = _factory.CreateClient();
+        using var anonymous = TestHttpClient.Create(_factory);
+        using var otherStudent = TestHttpClient.Create(_factory);
 
         var password = Environment.GetEnvironmentVariable(
             "CELD_TEST_STUDENT2_PASSWORD");
@@ -630,10 +629,11 @@ public sealed class ReservationLifecycleTests
         var loginBody = await login.Content
             .ReadFromJsonAsync<JsonElement>();
 
-        otherStudent.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue(
-                "Bearer",
-                loginBody.GetProperty("token").GetString());
+        Assert.False(loginBody.TryGetProperty("token", out _));
+
+        Assert.Contains(
+            login.Headers.GetValues("Set-Cookie"),
+            value => value.StartsWith("celd_session="));
 
         var equipmentId = Guid.Parse(
             "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbe");

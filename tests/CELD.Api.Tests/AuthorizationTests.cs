@@ -12,10 +12,10 @@ public sealed class AuthorizationTests
 
     public AuthorizationTests(CeldApiFactory factory)
     {
-        _client = factory.CreateClient();
+        _client = TestHttpClient.Create(factory);
     }
 
-    private async Task<string> LoginAsync(
+    private async Task LoginAsync(
         string username,
         string passwordVariable,
         string expectedRole)
@@ -38,14 +38,13 @@ public sealed class AuthorizationTests
             expectedRole,
             body.GetProperty("role").GetString());
 
-        var token = body.GetProperty("token").GetString();
+        Assert.False(body.TryGetProperty("token", out _));
 
-        Assert.False(string.IsNullOrWhiteSpace(token));
+        Assert.Contains(
+            response.Headers.GetValues("Set-Cookie"),
+            value => value.StartsWith("celd_session="));
 
-        _client.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue("Bearer", token);
 
-        return token!;
     }
 
     [Fact]

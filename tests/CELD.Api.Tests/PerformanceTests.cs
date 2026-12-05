@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Net.Http.Headers;
@@ -24,7 +24,7 @@ public sealed class PerformanceTests
     [Fact]
     public async Task Equipment_ConcurrentRequests_MeetsPerformanceTarget()
     {
-        using var client = _factory.CreateClient();
+        using var client = TestHttpClient.Create(_factory);
 
         var password = Environment.GetEnvironmentVariable(
             "CELD_TEST_ADMIN_PASSWORD");
@@ -40,12 +40,11 @@ public sealed class PerformanceTests
         var body = await login.Content
             .ReadFromJsonAsync<JsonElement>();
 
-        var token = body.GetProperty("token").GetString();
+        Assert.False(body.TryGetProperty("token", out _));
 
-        Assert.False(string.IsNullOrWhiteSpace(token));
-
-        client.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue("Bearer", token);
+        Assert.Contains(
+            login.Headers.GetValues("Set-Cookie"),
+            value => value.StartsWith("celd_session="));
 
         // Warm-up request
         using var warmup = await client.GetAsync("/api/equipment");

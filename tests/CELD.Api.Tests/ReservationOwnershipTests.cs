@@ -24,7 +24,7 @@ public sealed class ReservationOwnershipTests
         string username,
         string passwordVariable)
     {
-        var client = _factory.CreateClient();
+        var client = TestHttpClient.Create(_factory);
 
         var password =
             Environment.GetEnvironmentVariable(passwordVariable);
@@ -40,12 +40,11 @@ public sealed class ReservationOwnershipTests
         var body =
             await response.Content.ReadFromJsonAsync<JsonElement>();
 
-        var token = body.GetProperty("token").GetString();
+        Assert.False(body.TryGetProperty("token", out _));
 
-        Assert.False(string.IsNullOrWhiteSpace(token));
-
-        client.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue("Bearer", token);
+        Assert.Contains(
+            response.Headers.GetValues("Set-Cookie"),
+            value => value.StartsWith("celd_session="));
 
         return client;
     }
