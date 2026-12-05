@@ -41,6 +41,13 @@ export default function ReservationsPage() {
     const [equipmentList, setEquipmentList] =
         useState<Equipment[]>([]);
 
+    const [availableIds, setAvailableIds] =
+        useState<string[]>([]);
+
+    const availableEquipment = equipmentList.filter(
+        e => availableIds.includes(e.id)
+    );
+
     const [equipmentItemId, setEquipmentItemId] =
         useState("");
 
@@ -62,6 +69,27 @@ export default function ReservationsPage() {
     const [historyError, setHistoryError] = useState("");
     const [historyVersion, setHistoryVersion] = useState(0);
 
+    const loadAvailability = async () => {
+        const response = await celdApi.get(
+            "/equipment/availability"
+        );
+
+        const ids = response.data
+            .filter((item: {
+                equipmentItemId: string;
+                isAvailable: boolean;
+            }) => item.isAvailable === true)
+            .map((item: {
+                equipmentItemId: string;
+            }) => item.equipmentItemId);
+
+        setAvailableIds(ids);
+
+        setEquipmentItemId(current =>
+            ids.includes(current) ? current : ""
+        );
+    };
+
     const loadReservations = async () => {
         const response = await celdApi.get("/reservations", { params: { status: statusFilter || undefined } });
         setReservations(response.data);
@@ -73,15 +101,31 @@ export default function ReservationsPage() {
         setError("");
         const load = async () => {
             try {
-                const [reservationResponse, equipmentResponse] =
+                const [reservationResponse, equipmentResponse, availabilityResponse] =
                     await Promise.all([
                         celdApi.get("/reservations", { params: { status: statusFilter || undefined } }),
-                        celdApi.get("/equipment")
+                        celdApi.get("/equipment"),
+                        celdApi.get("/equipment/availability")
                     ]);
 
                 if (!active) return;
                 setReservations(reservationResponse.data);
                 setEquipmentList(equipmentResponse.data);
+
+                const ids = availabilityResponse.data
+                    .filter((item: {
+                        equipmentItemId: string;
+                        isAvailable: boolean;
+                    }) => item.isAvailable === true)
+                    .map((item: {
+                        equipmentItemId: string;
+                    }) => item.equipmentItemId);
+
+                setAvailableIds(ids);
+
+                setEquipmentItemId(current =>
+                    ids.includes(current) ? current : ""
+                );
             }
             catch {
                 if (active) setError("Unable to load reservations.");
@@ -129,7 +173,7 @@ export default function ReservationsPage() {
         setError("");
         setSuccess("");
 
-        if (!equipmentItemId ||
+        if (!availableIds.includes(equipmentItemId) ||
             !reservedFromUtc ||
             !reservedUntilUtc) {
             setError("Complete all required fields.");
@@ -164,7 +208,7 @@ export default function ReservationsPage() {
         }
         finally {
             try {
-                await loadReservations();
+                await Promise.all([loadReservations(), loadAvailability()]);
                 setHistoryVersion(v => v + 1);
             }
             catch {
@@ -203,7 +247,7 @@ export default function ReservationsPage() {
         }
         finally {
             try {
-                await loadReservations();
+                await Promise.all([loadReservations(), loadAvailability()]);
                 setHistoryVersion(v => v + 1);
             }
             catch {
@@ -248,6 +292,12 @@ export default function ReservationsPage() {
                 <div className="card shadow p-3 mb-4">
                     <h3>Create Reservation</h3>
 
+                    {!loading && availableEquipment.length === 0 && (
+                        <div className="alert alert-warning" role="status">
+                            No equipment is currently available.
+                        </div>
+                    )}
+
                     <div className="alert alert-info">
                         You may create your own reservations
                         and cancel them before pickup.
@@ -262,15 +312,16 @@ export default function ReservationsPage() {
 
                     <select
                         id="equipment"
+                        disabled={busy || loading || availableEquipment.length === 0}
                         className="form-select mb-3"
                         value={equipmentItemId}
                         onChange={e =>
                             setEquipmentItemId(e.target.value)
                         }
                     >
-                        <option value="">Select Equipment</option>
+                        <option value="">Select Available Equipment</option>
 
-                        {equipmentList.map(equipment => (
+                        {availableEquipment.map(equipment => (
                             <option
                                 key={equipment.id}
                                 value={equipment.id}
@@ -331,7 +382,7 @@ export default function ReservationsPage() {
                     <button
                         className="btn btn-success"
                         onClick={createReservation}
-                        disabled={busy || loading}
+                        disabled={busy || loading || !availableIds.includes(equipmentItemId)}
                     >
                         {busy ? "Processing..." : "Create Reservation"}
                     </button>
