@@ -4,10 +4,13 @@ CELD is an academic web application for browsing equipment, reserving available 
 
 ## Release status
 
-- Release candidate: `srs-final-compliance` (code revision `299baf7`).
-- Current production branch: `deployment-postgresql`; previous verified release: `4be8c56`.
-- The candidate has passed 63 local integration tests and its CI workflow was reported green. The exact final CI test artifact must still be archived.
-- Candidate production migration, HTTPS cookie verification, clean-clone verification and final deployment evidence remain pending.
+- **Live application:** https://celd.vercel.app
+- **Production branch:** `deployment-postgresql`.
+- **Application release revision:** `6e98ce6` (Vercel configuration encoding fix); functional code baseline `299baf7`.
+- Production database: all 11 migrations applied; ten equipment items and three fictional accounts (one Staff, two Students).
+- Local integration verification: 63/63 passed, excluding the local-only SRS performance test.
+- Production manual verification: 46/46 checklist items reported successful by the project operator, including persistence after restarting Railway.
+- Final CI artifact, exact deployment SHA evidence, detailed HTTPS cookie inspection and remaining acceptance evidence still need to be archived or verified.
 
 ## Architecture
 
@@ -36,7 +39,7 @@ SQL Server provider support is retained, but the current migrations target Postg
 Prerequisites: Git, .NET 10 SDK, Node.js 22.12+ within Node 22, npm, PostgreSQL 16 or compatible, and a PostgreSQL SQL client. The database user needs migration permissions, including permission to enable `btree_gist` for the historical migrations.
 
 ```powershell
-git clone --branch srs-final-compliance https://github.com/mildRexx7567/CELD.git
+git clone --branch deployment-postgresql https://github.com/mildRexx7567/CELD.git
 cd CELD
 dotnet restore CELD.slnx
 dotnet build CELD.slnx
@@ -70,7 +73,7 @@ dotnet ef database update --project src/CELD.Infrastructure --startup-project sr
 dotnet ef migrations list --project src/CELD.Infrastructure --startup-project src/CELD.Api
 ```
 
-The candidate has 11 migrations and ten seeded equipment items in two categories. The final migration removes the redundant exclusion constraint; the active-reservation unique index remains in place.
+The current release has 11 migrations and ten seeded equipment items in two categories. The final migration removes the redundant exclusion constraint; the active-reservation unique index remains in place.
 
 ### Initialize fictional accounts
 
@@ -167,7 +170,7 @@ Expected error classes include 400 (validation), 401 (authentication), 403 (auth
 
 ## Automated verification
 
-The candidate contains 64 expected integration test cases, including authentication, cookie/CSRF security, public catalog, ownership, role permissions, lifecycle, audit rollback, referential integrity, concurrency, response security and performance. The latest local run passed 63/63 with the local-only SRS performance test excluded.
+The release contains 64 expected integration test cases, including authentication, cookie/CSRF security, public catalog, ownership, role permissions, lifecycle, audit rollback, referential integrity, concurrency, response security and performance. The latest local run passed 63/63 with the local-only SRS performance test excluded.
 
 Create a fresh local PostgreSQL database named `celd_test`. In a separate PowerShell terminal configure the connection using the same credential-builder procedure above, replacing `celd_dev` with `celd_test`. Set:
 
@@ -199,9 +202,21 @@ The SRS performance test seeds at least 50 equipment items and 100 historical re
 5. Verify the student history, chronological actor events and restored availability.
 6. Create another reservation as a student and cancel it before pickup; verify history and availability.
 7. Verify logout, page refresh, role restrictions, keyboard navigation and loading/empty/error states.
-8. Repeat the relevant workflow on the deployed candidate and verify persistence after restart.
+8. Repeat the relevant workflow on the deployed application and verify persistence after restart.
 
-These are reproduction instructions, not a claim that every step has already been witnessed on the candidate production release.
+### Production verification results (December 5, 2026, Puerto Rico time)
+
+| Manual checklist | Passed |
+|---|---:|
+| Public catalog and administrator access | 7/7 |
+| Student1 reservation workflow | 8/8 |
+| Student2 access and interface isolation | 5/5 |
+| Staff pickup and return | 10/10 |
+| Student cancellation and restored availability | 8/8 |
+| Persistence after Railway restart | 8/8 |
+| **Total** | **46/46** |
+
+These are operator-confirmed manual checks, not automated test results or independent instructor acceptance. Direct cross-student API attacks, production concurrency, detailed cookie attributes, keyboard accessibility and all error-state scenarios were not separately verified by this production checklist.
 
 ## Continuous integration and iterative hardening
 
@@ -220,6 +235,8 @@ Workflow: `.github/workflows/ci.yml`. GitHub Actions runs on pushes, pull reques
 | e1eb5be | Cookie sessions and CSRF protection |
 | 3e27e5a | Staff pickup and return queues |
 | 299baf7 | Safe exception responses and cache security; 63 local tests passed |
+| a4aec5e | Technical documentation and clean-clone build baseline |
+| 6e98ce6 | Removed UTF-8 BOM from vercel.json; production API proxy returned HTTP 200 JSON |
 
 The Pkcs update addressed advisories GHSA-846f-f764-76mx and GHSA-2fmv-rv2c-59x7. Final test artifacts and requirement-to-test traceability should be retained with the release documentation.
 
@@ -232,21 +249,30 @@ The Pkcs update addressed advisories GHSA-846f-f764-76mx and GHSA-2fmv-rv2c-59x7
 | Health | [API status](https://celd-production.up.railway.app/api/status) |
 | Database | Neon PostgreSQL |
 
-The previous production release was verified with login, reservation, pickup, return, cancellation and persistence checks. The new candidate is not yet deployed. The candidate uses Vercel `/api` rewrites to Railway, enabling same-origin browser cookie requests. Do not use preview deployments for isolated testing when their proxy targets production.
+The current application is operational on Vercel, Railway and Neon. Vercel `/api` rewrites forward requests to Railway, enabling same-origin browser cookie requests. Do not use preview deployments for isolated testing when their proxy targets production.
+
+The production database was backed up to the Neon branch `backup-before-final-release` before migration. Preflight checks found no duplicate active reservations or orphaned references in the six checked relationships. All 11 migrations were subsequently confirmed applied. The second student account was initialized securely without overwriting existing accounts.
+
+The first Vercel deployment failed with an invalid `vercel.json` error. Commit `6e98ce6` removed the UTF-8 BOM. A subsequent request to `https://celd.vercel.app/api/equipment` returned HTTP 200, `application/json`, `Cache-Control: no-store`, Railway response headers and all ten equipment records. Browser login and the production workflows listed above were then reported successful.
+
+A clean clone of revision `a4aec5e` was restored and built, and the public catalog was exercised using the designated development database and temporary local port configuration. This was not an independent fresh-database setup or a clean-clone test of the later encoding fix.
+
+The application release revision is `6e98ce6`; exact SHA evidence from both hosting dashboards and the final CI artifact remain to be archived. Documentation-only commits may follow this application revision.
 
 Release procedure:
 
 1. Confirm CI success, clean-clone build and target commit SHA; retain test artifacts.
 2. Back up the production database and record the currently deployed revision.
-3. Verify the production connection independently; inspect migration prerequisites and existing active reservations before applying the five pending candidate migrations. Do not run tests against production.
-4. Initialize the second student securely using the one-time `--seed-users` mechanism and existing student records. Disable seeding and remove temporary secrets afterward.
-5. Deploy the approved candidate revision through the production branch. Railway uses the root Dockerfile; Vercel uses `src/CELD.Web` and its rewrite configuration. Keep PostgreSQL credentials in Railway secrets, never frontend variables or Git.
+3. Verify the production connection independently; inspect migration prerequisites and existing active reservations before applying any pending migrations. Do not run tests against production.
+4. Initialize any required fictional accounts securely using the one-time `--seed-users` mechanism and existing student records. Disable seeding and remove temporary secrets afterward.
+5. Deploy the approved application revision through the production branch. Railway uses the root Dockerfile; Vercel uses `src/CELD.Web` and its rewrite configuration. Keep PostgreSQL credentials in Railway secrets, never frontend variables or Git.
 6. Verify both deployment revisions, HTTPS cookie attributes, CSRF, role isolation, complete reservation lifecycle, audit history and restart persistence.
 7. Record results and release SHA. If a release fails, stop writes, assess schema compatibility, and restore the previous compatible application/database state from the backup if necessary. Do not blindly reverse migrations containing historical data.
 
 ## Troubleshooting
 
 - API unavailable: check port 5091, database configuration and `/api/status`.
+- Vercel invalid configuration: ensure `src/CELD.Web/vercel.json` is valid JSON saved as UTF-8 without BOM. Verify the deployed `/api/equipment` returns JSON rather than the SPA HTML.
 - Browser API errors: use `http://localhost:5173` and the Vite proxy; do not open the API as the frontend.
 - Login failure: check seeded accounts and passwords, cookie settings, origin and CSRF header. Existing seeded passwords are not reset by rerunning the seeder.
 - Migration errors: verify database target and permissions; use matching EF CLI/runtime versions.
@@ -260,7 +286,17 @@ Release procedure:
 - Legacy records may lack creation timestamps, audit events or reservation associations.
 - Quotas were removed to align with the current baseline; monopolization and abandoned pickups remain policy risks.
 - Fees, penalties, waitlists, renewals, due dates, maintenance and notifications are not implemented baseline requirements. New policy requires stakeholder approval.
-- Production HTTPS cookie behavior, final SHA evidence, clean-clone reproducibility, final accessibility review and instructor approval of the performance environment remain pending.
+- Production login and restart persistence were manually verified. Detailed HTTPS cookie attributes, final hosting SHA and CI artifact evidence, independent fresh-database setup, final accessibility review and instructor approval of the performance environment remain pending.
 - Previous compiler warnings require identification; the latest local test build succeeded without reporting warnings. Full dependency/toolchain pinning and operational recovery drills remain improvement areas.
+
+## Technical documentation
+
+- [Requirements traceability matrix](docs/RTM.md)
+- [Architecture decision records](docs/ADR.md)
+- [Iterative hardening](docs/HARDENING.md)
+- [AI usage and critical review](docs/AI-USAGE.md)
+- [Release notes and recovery](docs/RELEASE-NOTES.md)
+
+These supporting documents retain earlier candidate evidence and may require release-status updates. The README records the subsequent production checks.
 
 Repository: https://github.com/mildRexx7567/CELD
