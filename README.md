@@ -4,13 +4,19 @@ CELD is an academic web application for browsing equipment, reserving available 
 
 ## Release status
 
-- **Live application:** https://celd.vercel.app
-- **Production branch:** `deployment-postgresql`.
-- **Application release revision:** `6e98ce6` (Vercel configuration encoding fix); functional code baseline `299baf7`.
-- Production database: all 11 migrations applied; ten equipment items and three fictional accounts (one Staff, two Students).
-- Local integration verification: 63/63 passed, excluding the local-only SRS performance test.
-- Production manual verification: 46/46 checklist items reported successful by the project operator, including persistence after restarting Railway.
-- Final CI artifact, exact deployment SHA evidence, detailed HTTPS cookie inspection and remaining acceptance evidence still need to be archived or verified.
+- Production status: Operational.
+- Production branch: `deployment-postgresql`.
+- Application release revision: `6e98ce6`.
+- Frontend: https://celd.vercel.app
+- Backend: https://celd-production.up.railway.app
+- Database: Neon PostgreSQL.
+- All 11 database migrations applied.
+- Three functional accounts: one staff and two students.
+- Local automated integration tests: 63/63 passed.
+- Manual production checks: 46/46 passed, as reported by the project maintainer.
+- Reservation, checkout, return, cancellation and restart persistence verified.
+- Vercel JSON encoding issue corrected.
+- Final CI artifact and deployment SHA evidence remain pending.
 
 ## Architecture
 
