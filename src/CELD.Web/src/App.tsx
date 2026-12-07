@@ -1,7 +1,8 @@
-import {
+﻿import {
     BrowserRouter,
     Routes,
-    Route
+    Route,
+    Navigate
 } from "react-router-dom";
 
 import DashboardPage from "./pages/DashboardPage";
@@ -10,111 +11,110 @@ import StudentsPage from "./pages/StudentsPage";
 import ReservationsPage from "./pages/ReservationsPage";
 import LendingPage from "./pages/LendingPage";
 import LoginPage from "./pages/LoginPage";
+import CatalogPage from "./pages/CatalogPage";
+import EquipmentDetailPage from "./pages/EquipmentDetailPage";
 
 import Navbar from "./components/Navbar";
+import ProtectedRoute from "./components/ProtectedRoute";
+import {
+    AuthProvider,
+    useAuth
+} from "./context/AuthContext";
+
+function LoginRoute() {
+    const { loading, isAuthenticated } = useAuth();
+
+    if (loading) {
+        return (
+            <div className="container mt-4" role="status">
+                Verifying session...
+            </div>
+        );
+    }
+
+    return isAuthenticated
+        ? <Navigate to="/dashboard" replace />
+        : <LoginPage />;
+}
 
 export default function App() {
-    const user =
-        JSON.parse(
-            localStorage.getItem(
-                "user"
-            ) ?? "null"
-        );
-
     return (
         <BrowserRouter>
+            <AuthProvider>
+                <Navbar />
 
-            {user && <Navbar />}
+                <Routes>
+                    <Route
+                        path="/"
+                        element={<CatalogPage />}
+                    />
 
-            <Routes>
+                    <Route
+                        path="/catalog"
+                        element={<CatalogPage />}
+                    />
 
-                <Route
-                    path="/"
-                    element={
-                        user
-                            ? (
+                    <Route
+                        path="/catalog/:id"
+                        element={<EquipmentDetailPage />}
+                    />
+
+                    <Route
+                        path="/login"
+                        element={<LoginRoute />}
+                    />
+
+                    <Route
+                        path="/dashboard"
+                        element={
+                            <ProtectedRoute>
                                 <DashboardPage />
-                            )
-                            : (
-                                <LoginPage />
-                            )
-                    }
-                />
+                            </ProtectedRoute>
+                        }
+                    />
 
-                <Route
-                    path="/login"
-                    element={
-                        <LoginPage />
-                    }
-                />
-
-                <Route
-                    path="/dashboard"
-                    element={
-                        user
-                            ? (
-                                <DashboardPage />
-                            )
-                            : (
-                                <LoginPage />
-                            )
-                    }
-                />
-
-                <Route
-                    path="/equipment"
-                    element={
-                        user
-                            ? (
+                    <Route
+                        path="/equipment"
+                        element={
+                            <ProtectedRoute staffOnly>
                                 <EquipmentPage />
-                            )
-                            : (
-                                <LoginPage />
-                            )
-                    }
-                />
+                            </ProtectedRoute>
+                        }
+                    />
 
-                <Route
-                    path="/students"
-                    element={
-                        user
-                            ? (
+                    <Route
+                        path="/students"
+                        element={
+                            <ProtectedRoute staffOnly>
                                 <StudentsPage />
-                            )
-                            : (
-                                <LoginPage />
-                            )
-                    }
-                />
+                            </ProtectedRoute>
+                        }
+                    />
 
-                <Route
-                    path="/reservations"
-                    element={
-                        user
-                            ? (
+                    <Route
+                        path="/reservations"
+                        element={
+                            <ProtectedRoute>
                                 <ReservationsPage />
-                            )
-                            : (
-                                <LoginPage />
-                            )
-                    }
-                />
+                            </ProtectedRoute>
+                        }
+                    />
 
-                <Route
-                    path="/lending"
-                    element={
-                        user
-                            ? (
+                    <Route
+                        path="/lending"
+                        element={
+                            <ProtectedRoute staffOnly>
                                 <LendingPage />
-                            )
-                            : (
-                                <LoginPage />
-                            )
-                    }
-                />
+                            </ProtectedRoute>
+                        }
+                    />
 
-            </Routes>
-
+                    <Route
+                        path="*"
+                        element={<Navigate to="/" replace />}
+                    />
+                </Routes>
+            </AuthProvider>
         </BrowserRouter>
     );
 }

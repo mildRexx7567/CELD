@@ -1,7 +1,9 @@
-namespace CELD.Application.Equipment;
+﻿namespace CELD.Application.Equipment;
 
 public sealed record EquipmentDetail(
     Guid Id,
     string AssetTag,
     string Name,
-    Guid CategoryId);
+    Guid CategoryId,
+    string Description = "");
+

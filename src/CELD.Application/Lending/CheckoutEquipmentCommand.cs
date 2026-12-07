@@ -1,5 +1,8 @@
-namespace CELD.Application.Lending;
+﻿namespace CELD.Application.Lending;
 
 public sealed record CheckoutEquipmentCommand(
     Guid EquipmentItemId,
-    string StudentNumber);
+    string StudentNumber,
+    Guid? ReservationId,
+    Guid ActorUserId);
+

@@ -1,7 +1,9 @@
-namespace CELD.Application.Lending;
+﻿namespace CELD.Application.Lending;
 
 public sealed record CreateReservationCommand(
     Guid EquipmentItemId,
     string StudentNumber,
     DateTime ReservedFromUtc,
-    DateTime ReservedUntilUtc);
+    DateTime ReservedUntilUtc,
+    Guid ActorUserId);
+

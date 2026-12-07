@@ -1,3 +1,4 @@
+import { useAuth } from "../context/AuthContext";
 import { useEffect, useState } from "react";
 import { celdApi } from "../api/celdApi";
 
@@ -10,12 +11,7 @@ type Equipment = {
 
 export default function EquipmentPage() {
 
-    const user =
-        JSON.parse(
-            localStorage.getItem(
-                "user"
-            ) ?? "null"
-        );
+    const { user } = useAuth();
 
     if (
         user?.role !== "Staff"

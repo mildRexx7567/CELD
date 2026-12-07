@@ -1,5 +1,6 @@
-namespace CELD.Api.Contracts.Lending;
+﻿namespace CELD.Api.Contracts.Lending;
 
 public sealed record CheckoutEquipmentRequest(
     Guid EquipmentItemId,
-    string StudentNumber);
+    string StudentNumber,
+    Guid? ReservationId = null);

@@ -3,8 +3,8 @@ using System;
 using CELD.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
 
@@ -17,21 +17,21 @@ namespace CELD.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.12")
-                .HasAnnotation("Relational:MaxIdentifierLength", 128);
+                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
-            SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+            NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("CELD.Application.Equipment.EquipmentCategory", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uuid");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                        .HasColumnType("character varying(100)");
 
                     b.HasKey("Id");
 
@@ -54,25 +54,32 @@ namespace CELD.Infrastructure.Migrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uuid");
 
                     b.Property<string>("AssetTag")
                         .IsRequired()
                         .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
+                        .HasColumnType("character varying(50)");
 
                     b.Property<Guid>("CategoryId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("character varying(200)");
 
                     b.HasKey("Id");
 
                     b.HasIndex("AssetTag")
                         .IsUnique();
+
+                    b.HasIndex("CategoryId");
 
                     b.ToTable("EquipmentItems");
 
@@ -82,6 +89,7 @@ namespace CELD.Infrastructure.Migrations
                             Id = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"),
                             AssetTag = "LT-001",
                             CategoryId = new Guid("11111111-1111-1111-1111-111111111111"),
+                            Description = "Laptop for academic work and productivity.",
                             Name = "Dell Latitude 7450"
                         },
                         new
@@ -89,6 +97,7 @@ namespace CELD.Infrastructure.Migrations
                             Id = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaab"),
                             AssetTag = "LT-002",
                             CategoryId = new Guid("11111111-1111-1111-1111-111111111111"),
+                            Description = "Laptop for coursework and research.",
                             Name = "Lenovo ThinkPad T14"
                         },
                         new
@@ -96,6 +105,7 @@ namespace CELD.Infrastructure.Migrations
                             Id = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaac"),
                             AssetTag = "LT-003",
                             CategoryId = new Guid("11111111-1111-1111-1111-111111111111"),
+                            Description = "Laptop for presentations and academic projects.",
                             Name = "HP EliteBook 840"
                         },
                         new
@@ -103,6 +113,7 @@ namespace CELD.Infrastructure.Migrations
                             Id = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaad"),
                             AssetTag = "LT-004",
                             CategoryId = new Guid("11111111-1111-1111-1111-111111111111"),
+                            Description = "Laptop for academic and creative projects.",
                             Name = "MacBook Air M3"
                         },
                         new
@@ -110,6 +121,7 @@ namespace CELD.Infrastructure.Migrations
                             Id = new Guid("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaae"),
                             AssetTag = "LT-005",
                             CategoryId = new Guid("11111111-1111-1111-1111-111111111111"),
+                            Description = "Laptop for portable academic work.",
                             Name = "Dell XPS 13"
                         },
                         new
@@ -117,6 +129,7 @@ namespace CELD.Infrastructure.Migrations
                             Id = new Guid("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"),
                             AssetTag = "CAM-001",
                             CategoryId = new Guid("22222222-2222-2222-2222-222222222222"),
+                            Description = "Camera for photography and video projects.",
                             Name = "Canon EOS R50"
                         },
                         new
@@ -124,6 +137,7 @@ namespace CELD.Infrastructure.Migrations
                             Id = new Guid("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbba"),
                             AssetTag = "CAM-002",
                             CategoryId = new Guid("22222222-2222-2222-2222-222222222222"),
+                            Description = "Camera for photography and multimedia assignments.",
                             Name = "Sony Alpha A6400"
                         },
                         new
@@ -131,6 +145,7 @@ namespace CELD.Infrastructure.Migrations
                             Id = new Guid("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbc"),
                             AssetTag = "CAM-003",
                             CategoryId = new Guid("22222222-2222-2222-2222-222222222222"),
+                            Description = "Camera for video recording and content creation.",
                             Name = "Nikon Z30"
                         },
                         new
@@ -138,6 +153,7 @@ namespace CELD.Infrastructure.Migrations
                             Id = new Guid("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbd"),
                             AssetTag = "CAM-004",
                             CategoryId = new Guid("22222222-2222-2222-2222-222222222222"),
+                            Description = "Action camera for field recording and multimedia projects.",
                             Name = "GoPro Hero 13"
                         },
                         new
@@ -145,6 +161,7 @@ namespace CELD.Infrastructure.Migrations
                             Id = new Guid("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbe"),
                             AssetTag = "CAM-005",
                             CategoryId = new Guid("22222222-2222-2222-2222-222222222222"),
+                            Description = "Compact camera for video and multimedia projects.",
                             Name = "DJI Pocket 3"
                         });
                 });
@@ -153,22 +170,35 @@ namespace CELD.Infrastructure.Migrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uuid");
 
                     b.Property<DateTime>("CheckedOutUtc")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid>("EquipmentItemId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ReservationId")
+                        .HasColumnType("uuid");
 
                     b.Property<DateTime?>("ReturnedUtc")
-                        .HasColumnType("datetime2");
+                        .IsConcurrencyToken()
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("StudentNumber")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("EquipmentItemId")
+                        .IsUnique()
+                        .HasFilter("\"ReturnedUtc\" IS NULL");
+
+                    b.HasIndex("ReservationId")
+                        .IsUnique();
+
+                    b.HasIndex("StudentNumber");
 
                     b.ToTable("LendingTransactions");
                 });
@@ -177,49 +207,249 @@ namespace CELD.Infrastructure.Migrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid>("EquipmentItemId")
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uuid");
 
                     b.Property<DateTime>("ReservedFromUtc")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime>("ReservedUntilUtc")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<string>("StudentNumber")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.HasKey("Id");
 
-                    b.ToTable("Reservations");
+                    b.HasIndex("EquipmentItemId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Reservations_OneActivePerEquipment")
+                        .HasFilter("\"Status\" IN ('Reserved', 'CheckedOut')");
+
+                    b.HasIndex("StudentNumber");
+
+                    b.ToTable("Reservations", t =>
+                        {
+                            t.HasCheckConstraint("CK_Reservations_ValidStatus", "\"Status\" IN ('Reserved', 'CheckedOut', 'Returned', 'Cancelled')");
+                        });
+                });
+
+            modelBuilder.Entity("CELD.Application.Lending.ReservationEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("NewStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime>("OccurredAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PreviousStatus")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("ReservationId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorUserId");
+
+                    b.HasIndex("ReservationId", "OccurredAtUtc");
+
+                    b.ToTable("ReservationEvents", (string)null);
                 });
 
             modelBuilder.Entity("CELD.Application.Lending.Student", b =>
                 {
                     b.Property<string>("StudentNumber")
-                        .HasColumnType("nvarchar(450)");
+                        .HasColumnType("text");
 
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("character varying(200)");
 
                     b.Property<string>("FirstName")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                        .HasColumnType("character varying(100)");
 
                     b.Property<string>("LastName")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                        .HasColumnType("character varying(100)");
 
                     b.HasKey("StudentNumber");
 
                     b.ToTable("Students");
+                });
+
+            modelBuilder.Entity("CELD.Application.User.User", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("StudentNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StudentNumber");
+
+                    b.HasIndex("Username")
+                        .IsUnique();
+
+                    b.ToTable("Users");
+                });
+
+            modelBuilder.Entity("CELD.Application.User.UserSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("RevokedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("UserSessions");
+                });
+
+            modelBuilder.Entity("CELD.Application.Equipment.EquipmentItem", b =>
+                {
+                    b.HasOne("CELD.Application.Equipment.EquipmentCategory", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CELD.Application.Lending.LendingTransaction", b =>
+                {
+                    b.HasOne("CELD.Application.Equipment.EquipmentItem", null)
+                        .WithMany()
+                        .HasForeignKey("EquipmentItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CELD.Application.Lending.Reservation", null)
+                        .WithMany()
+                        .HasForeignKey("ReservationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("CELD.Application.Lending.Student", null)
+                        .WithMany()
+                        .HasForeignKey("StudentNumber")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CELD.Application.Lending.Reservation", b =>
+                {
+                    b.HasOne("CELD.Application.Equipment.EquipmentItem", null)
+                        .WithMany()
+                        .HasForeignKey("EquipmentItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CELD.Application.Lending.Student", null)
+                        .WithMany()
+                        .HasForeignKey("StudentNumber")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CELD.Application.Lending.ReservationEvent", b =>
+                {
+                    b.HasOne("CELD.Application.User.User", null)
+                        .WithMany()
+                        .HasForeignKey("ActorUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CELD.Application.Lending.Reservation", null)
+                        .WithMany()
+                        .HasForeignKey("ReservationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CELD.Application.User.User", b =>
+                {
+                    b.HasOne("CELD.Application.Lending.Student", null)
+                        .WithMany()
+                        .HasForeignKey("StudentNumber")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("CELD.Application.User.UserSession", b =>
+                {
+                    b.HasOne("CELD.Application.User.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

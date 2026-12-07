@@ -1,52 +1,28 @@
+import { useAuth } from "../context/AuthContext";
 import { useState } from "react";
 
 export default function LoginPage() {
+    const { login } = useAuth();
     const [username, setUsername] =
         useState("");
 
     const [password, setPassword] =
         useState("");
 
-    const handleLogin = () => {
-        if (
-            username === "admin" &&
-            password === "admin123"
-        ) {
-            localStorage.setItem(
-                "user",
-                JSON.stringify({
-                    username: "admin",
-                    role: "Staff"
-                })
-            );
+    const [loading, setLoading] = useState(false);
 
-            window.location.href =
-                "/dashboard";
+    const handleLogin = async () => {
+        if (loading) return;
 
-            return;
+        setLoading(true);
+
+        try {
+            await login(username, password);
+        } catch {
+            alert("Login failed. Verify your credentials and connection.");
+        } finally {
+            setLoading(false);
         }
-
-        if (
-            username === "student1" &&
-            password === "student123"
-        ) {
-            localStorage.setItem(
-                "user",
-                JSON.stringify({
-                    username: "student1",
-                    role: "Student"
-                })
-            );
-
-            window.location.href =
-                "/dashboard";
-
-            return;
-        }
-
-        alert(
-            "Invalid username or password."
-        );
     };
 
     return (
@@ -129,54 +105,10 @@ export default function LoginPage() {
 
                     <button
                         className="btn btn-dark w-100"
-                        onClick={handleLogin}
+                        onClick={handleLogin} disabled={loading}
                     >
-                        Sign In
+                        {loading ? "Signing in..." : "Sign In"}
                     </button>
-
-                    <hr />
-
-                    <div
-                        className="small"
-                        style={{
-                            color: "#6c757d"
-                        }}
-                    >
-                        <strong>
-                            Demo Accounts
-                        </strong>
-
-                        <br />
-                        <br />
-
-                        <strong>
-                            Staff
-                        </strong>
-
-                        <br />
-
-                        Username: admin
-
-                        <br />
-
-                        Password: admin123
-
-                        <br />
-                        <br />
-
-                        <strong>
-                            Student
-                        </strong>
-
-                        <br />
-
-                        Username: student1
-
-                        <br />
-
-                        Password: student123
-
-                    </div>
 
                 </div>
             </div>

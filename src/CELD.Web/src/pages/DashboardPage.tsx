@@ -1,13 +1,9 @@
+import { useAuth } from "../context/AuthContext";
 import { useEffect, useState } from "react";
 import { celdApi } from "../api/celdApi";
 
 export default function DashboardPage() {
-    const user =
-        JSON.parse(
-            localStorage.getItem(
-                "user"
-            ) ?? "null"
-        );
+    const { user } = useAuth();
 
     const isStaff =
         user?.role === "Staff";
@@ -154,7 +150,7 @@ export default function DashboardPage() {
                     </strong>
 
                     <span className="ms-2 text-success fw-semibold">
-                        ● Online
+                        &#9679; Online
                     </span>
                 </div>
             </div>
@@ -409,7 +405,7 @@ export default function DashboardPage() {
                         color: "#6c757d"
                     }}
                 >
-                    CELD • Group 7 • Profile A
+                    CELD â€¢ Group 7 â€¢ Profile A
                 </small>
 
             </footer>

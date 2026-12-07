@@ -5,4 +5,7 @@ public sealed record ReservationListItem(
     Guid EquipmentItemId,
     string StudentNumber,
     DateTime ReservedFromUtc,
-    DateTime ReservedUntilUtc);
+    DateTime ReservedUntilUtc,
+    string Status = "Reserved",
+    DateTime? CreatedAtUtc = null);
+

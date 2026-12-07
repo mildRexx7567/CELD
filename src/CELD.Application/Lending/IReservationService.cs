@@ -27,4 +27,9 @@ public interface IReservationService
         string studentNumber,
         CancellationToken cancellationToken = default);
 
+
+    Task<IReadOnlyList<ReservationEventView>>
+        ListEventsAsync(
+            Guid reservationId,
+            CancellationToken cancellationToken = default);
 }
